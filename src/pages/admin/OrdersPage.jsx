@@ -6,6 +6,7 @@ import api from '../../services/api';
 import useAuthStore from '../../store/authStore';
 import { getSocketUrl } from '../../utils/socketUrl';
 import toast from 'react-hot-toast';
+import { BillModal } from '../../components/admin/BillView';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 dayjs.extend(relativeTime);
@@ -46,6 +47,7 @@ export default function OrdersPage() {
   const qc = useQueryClient();
   const [filter,       setFilter]       = useState('');
   const [selected,     setSelected]     = useState(null);
+  const [billOrderId,  setBillOrderId]  = useState(null);
   const [connected,    setConnected]     = useState(false);
   const [upiAlert,     setUpiAlert]      = useState(null); // soundbox-style alert
 
@@ -266,7 +268,7 @@ export default function OrdersPage() {
                 <div className="p-4 flex items-center gap-4 flex-wrap">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                      <span className="text-white font-black">#{order.id.slice(0,8).toUpperCase()}</span>
+                      <span className="text-white font-black">#{order.order_no || order.id.slice(0,8).toUpperCase()}</span>
                       {order.table_number && <span className="text-white/30 text-xs">Table {order.table_number}</span>}
                       <span className="text-white/25 text-xs">{dayjs(order.created_at).fromNow()}</span>
                     </div>
@@ -353,7 +355,7 @@ export default function OrdersPage() {
                 {/* Modal header */}
                 <div className="flex items-start justify-between mb-5">
                   <div>
-                    <h2 className="text-white font-black text-lg">#{selected.id.slice(0,8).toUpperCase()}</h2>
+                    <h2 className="text-white font-black text-lg">#{selected.order_no || selected.id.slice(0,8).toUpperCase()}</h2>
                     <p className="text-white/40 text-sm">{selected.customer_name} · {dayjs(selected.created_at).fromNow()}</p>
                     {selected.table_number && (
                       <p className="text-white/30 text-xs mt-0.5">Table {selected.table_number}</p>
@@ -422,6 +424,16 @@ export default function OrdersPage() {
                   </div>
                 )}
 
+                {/* Bill — create / print / share */}
+                {selected.status !== 'cancelled' && (
+                  <button
+                    onClick={() => setBillOrderId(selected.id)}
+                    className="w-full bg-white/10 hover:bg-white/15 text-white font-bold py-3 rounded-2xl text-sm transition-colors mb-3"
+                  >
+                    🧾 Bill — print / share
+                  </button>
+                )}
+
                 {/* Status progression */}
                 {NEXT[selected.status] && (
                   <button
@@ -446,6 +458,7 @@ export default function OrdersPage() {
           </>
         )}
       </AnimatePresence>
+    {billOrderId && <BillModal orderId={billOrderId} onClose={() => setBillOrderId(null)} />}
     </div>
   );
 }

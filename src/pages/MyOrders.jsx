@@ -60,7 +60,7 @@ export default function MyOrders() {
               )}
             </div>
           </div>
-          <div className="flex flex-col items-end gap-3">
+          <div className="flex flex-col items-end gap-2">
             {slug && (
               <button
                 onClick={() => navigate(`/menu/${slug}/table/1`)}
@@ -138,7 +138,7 @@ export default function MyOrders() {
                     <div className="flex items-start justify-between mb-3">
                       <div>
                         <span className="text-white font-black">
-                          #{order.orderId.slice(0, 8).toUpperCase()}
+                          #{order.orderNo || order.orderId.slice(0, 8).toUpperCase()}
                         </span>
                         <div className="text-white/30 text-xs mt-0.5">
                           {dayjs(order.placedAt).fromNow()}

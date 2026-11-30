@@ -321,6 +321,19 @@ function RestaurantsPage() {
                 <button onClick={() => setSelected(null)} className="text-white/30 hover:text-white text-xl w-8 h-8 flex items-center justify-center">✕</button>
               </div>
 
+              <div className="px-6 pt-5">
+                <button
+                  onClick={() => {
+                    try { sessionStorage.setItem('menuvia_acting', JSON.stringify({ id: selected.id, name: selected.name })); } catch {}
+                    window.location.assign('/admin');
+                  }}
+                  className="w-full bg-[#e94560] hover:bg-[#d63050] text-white font-black py-3 rounded-xl text-sm"
+                >
+                  🔑 Open this restaurant's admin panel
+                </button>
+                <p className="text-white/30 text-xs text-center mt-1.5">Full access — orders, menu, settings, bills. Changes are logged.</p>
+              </div>
+
               <div className="p-6 space-y-5">
                 {detailLoading ? (
                   <div className="space-y-3">{[1,2,3,4].map(i => <div key={i} className="h-16 bg-white/5 rounded-xl animate-pulse" />)}</div>

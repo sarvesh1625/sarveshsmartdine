@@ -5,6 +5,7 @@ import axios from 'axios';
 import toast from 'react-hot-toast';
 import useCartStore from '../../store/cartStore';
 import useCustomerStore from '../../store/customerStore';
+import { askNotifyPermission, notifyState } from '../../utils/orderNotify';
 
 export default function CartDrawer({ open, onClose, restaurant, slug, tableId, upiId, upiOnly = false }) {
   const hasMerchant = !!(restaurant?.hasMerchant || (restaurant?.phonepe_merchant_id && restaurant?.phonepe_salt_key));
@@ -25,6 +26,8 @@ export default function CartDrawer({ open, onClose, restaurant, slug, tableId, u
   const [couponApplied, setCouponApplied] = useState(null);
   const [loading,       setLoading]       = useState(false);
   const [orderId,       setOrderId]       = useState(null);
+  const [orderNo,       setOrderNo]       = useState(null);
+  const [notifyOn,      setNotifyOn]      = useState(notifyState() === 'granted');
   const [paidTotal,     setPaidTotal]     = useState(0);
   const [qrData,        setQrData]        = useState(null);
   const [qrError,       setQrError]       = useState(null);
@@ -75,6 +78,7 @@ export default function CartDrawer({ open, onClose, restaurant, slug, tableId, u
     setCoupon('');
     setCouponApplied(null);
     setOrderId(null);
+    setOrderNo(null);
     setQrData(null);
     setQrError(null);
     setPaidTotal(0);
@@ -118,11 +122,13 @@ export default function CartDrawer({ open, onClose, restaurant, slug, tableId, u
 
       const newOrderId = data.data.orderId;
       setOrderId(newOrderId);
+      setOrderNo(data.data.orderNo || null);
       setPaidTotal(total);
 
       // Save to history
       addOrder({
         orderId:        newOrderId,
+        orderNo:        data.data.orderNo || null,
         slug,
         restaurantName: restaurant?.name,
         status:         'placed',
@@ -170,7 +176,7 @@ export default function CartDrawer({ open, onClose, restaurant, slug, tableId, u
   }
 
   const upiLink = (app) => {
-    const base = `pa=${encodeURIComponent(activeUpiId || upiId)}&pn=${encodeURIComponent(restaurant?.name || 'Restaurant')}&am=${paidTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order #' + (orderId || '').slice(0, 8).toUpperCase())}`;
+    const base = `pa=${encodeURIComponent(activeUpiId || upiId)}&pn=${encodeURIComponent(restaurant?.name || 'Restaurant')}&am=${paidTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent('Order #' + (orderNo || (orderId || '').slice(0, 8).toUpperCase()))}`;
     if (app === 'phonepe') return `phonepe://pay?${base}`;
     if (app === 'gpay')    return `tez://upi/pay?${base}`;
     if (app === 'paytm')   return `paytmmp://pay?${base}`;
@@ -362,11 +368,10 @@ export default function CartDrawer({ open, onClose, restaurant, slug, tableId, u
                         <span className="ml-auto text-[#e94560] font-black text-sm">✓</span>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-2 gap-3">
                         {[
                           { key: 'upi',     icon: '📱', label: 'UPI'            },
                           { key: 'counter', icon: '🏪', label: 'Pay at Counter'  },
-                          { key: 'card',    icon: '💳', label: 'Card'            },
                         ].map(m => (
                           <button
                             key={m.key}
@@ -421,6 +426,7 @@ export default function CartDrawer({ open, onClose, restaurant, slug, tableId, u
                 <div className="px-5 py-6 flex flex-col items-center text-center">
                   <div className="w-14 h-14 rounded-2xl bg-blue-500/15 flex items-center justify-center text-3xl mb-3">📱</div>
                   <h3 className="text-white font-black text-lg mb-1">Scan & Pay</h3>
+                  {orderNo && <p className="text-[#e94560] font-black text-sm mb-1">Order #{orderNo}</p>}
                   <p className="text-white/40 text-sm mb-4">Scan with PhonePe, GPay, Paytm or any UPI app</p>
 
                   <div className="bg-white p-3 rounded-2xl mb-4 shadow-xl">
@@ -511,10 +517,19 @@ export default function CartDrawer({ open, onClose, restaurant, slug, tableId, u
                   <h3 className="text-white font-black text-xl mb-2">Order Placed!</h3>
                   <p className="text-white/40 text-sm mb-2">Pay at the counter when ready</p>
                   <p className="text-white/25 text-xs mb-6">Your food is being prepared</p>
-                  <div className="bg-white/5 rounded-2xl p-4 mb-6">
-                    <p className="text-white/50 text-xs mb-1">Order ID</p>
-                    <p className="text-white font-mono font-bold">#{orderId?.slice(0, 8).toUpperCase()}</p>
+                  <div className="bg-gradient-to-br from-[#e94560]/20 to-[#e94560]/5 border border-[#e94560]/30 rounded-3xl p-6 mb-5">
+                    <p className="text-white/50 text-xs uppercase tracking-widest mb-1">Your order number</p>
+                    <p className="text-white font-black text-6xl leading-none">
+                      {orderNo ? `#${orderNo}` : `#${orderId?.slice(0, 6).toUpperCase()}`}
+                    </p>
+                    <p className="text-white/40 text-xs mt-3">We'll call this number when your food is ready</p>
                   </div>
+                  {!notifyOn && notifyState() !== 'unsupported' && notifyState() !== 'denied' && (
+                    <button
+                      onClick={async () => { setNotifyOn((await askNotifyPermission()) === 'granted'); }}
+                      className="w-full bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 font-bold py-3 rounded-2xl mb-3 text-sm"
+                    >🔔 Notify me when it's ready</button>
+                  )}
                   {orderId && (
                     <button
                       onClick={() => { handleClose(); navigate(`/order/${slug}/${orderId}`); }}

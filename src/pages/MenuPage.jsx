@@ -30,7 +30,9 @@ export default function MenuPage() {
   const [highlightedItemId] = useState(null);
 
   const categoryRefs = useRef({});
-  const { addItem, getItemCount, getTotal, setTableContext } = useCartStore();
+  const { addItem, getItemCount, getTotal, setTableContext, updateQuantity } = useCartStore();
+  const cartItems = useCartStore(s => s.items);
+  const qtyOf = (id) => cartItems.find(i => i.id === id)?.quantity || 0;
   const { customer, isLoggedIn } = useCustomerStore();
   const isHydrated = useCustomerStoreHydrated(); // true once customerStore has loaded from localStorage
 
@@ -41,6 +43,13 @@ export default function MenuPage() {
   });
   const upiId        = paymentSettings?.upi_id      || null;
   const tableUpiOnly = paymentSettings?.tableUpiOnly || false;
+
+  // Top sellers — only returns items when the restaurant owner switched recommendations on
+  const { data: recData } = useQuery({
+    queryKey: ['recs', slug],
+    queryFn:  () => axios.get(`/api/v1/storefront/recommendations/${slug}`).then(r => r.data.data).catch(() => ({ enabled: false, items: [] })),
+    staleTime: 5 * 60 * 1000,
+  });
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['menu', slug],
@@ -100,60 +109,100 @@ export default function MenuPage() {
 
       {/* Header */}
       <div className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-[#1a1a2e]/80 to-[#0F0F0F]" />
-        <div className="relative px-4 pt-10 pb-6 text-center">
-          {restaurant.logo_url && (
-            <motion.img
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              src={restaurant.logo_url}
-              alt={restaurant.name}
-              className="w-20 h-20 rounded-3xl mx-auto mb-4 border-2 border-white/10 object-cover"
-            />
-          )}
-          <motion.h1
-            initial={{ y: 10, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.1 }}
-            className="text-3xl font-black tracking-tight"
-          >
+        {restaurant.logo_url && (
+          <img src={restaurant.logo_url} alt="" aria-hidden
+            className="absolute inset-0 w-full h-full object-cover opacity-20 blur-2xl scale-125" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#e94560]/15 via-[#1a1a2e]/70 to-[#0F0F0F]" />
+        <div className="relative px-5 pt-12 pb-7 text-center">
+          <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+            className="mx-auto mb-4 w-24 h-24 rounded-[28px] p-[3px] bg-gradient-to-br from-[#e94560] to-[#ff9a8b] shadow-2xl shadow-[#e94560]/30">
+            {restaurant.logo_url ? (
+              <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full rounded-[25px] object-cover bg-[#111]" />
+            ) : (
+              <div className="w-full h-full rounded-[25px] bg-[#111] flex items-center justify-center text-4xl font-black text-[#e94560]">
+                {restaurant.name?.[0]?.toUpperCase()}
+              </div>
+            )}
+          </motion.div>
+          <motion.h1 initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}
+            className="text-3xl font-black tracking-tight">
             {restaurant.name}
           </motion.h1>
-          {tableId && (
-            <motion.div
-              initial={{ y: 10, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={{ delay: 0.2 }}
-              className="mt-2 inline-flex items-center gap-1.5 bg-white/10 backdrop-blur px-3 py-1 rounded-full text-xs font-medium text-white/80"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-              Table {tableId}
-            </motion.div>
-          )}
-          <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
+          <p className="text-white/40 text-xs mt-1">Scan · Order · Enjoy</p>
+          <div className="mt-4 flex items-center justify-center gap-2 flex-wrap">
+            {tableId && (
+              <div className="inline-flex items-center gap-1.5 bg-white/10 backdrop-blur px-3 py-1.5 rounded-full text-xs font-semibold text-white/85">
+                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                Table {tableId}
+              </div>
+            )}
             {isLoggedIn() ? (
               <>
-                <div className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1 rounded-full text-xs text-white/50">
+                <div className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full text-xs text-white/60">
                   👤 {customer?.name}
                 </div>
-                <button
-                  onClick={() => navigate('/my-orders/' + slug)}
-                  className="inline-flex items-center gap-1.5 bg-[#e94560]/15 border border-[#e94560]/30 text-[#e94560] px-3 py-1 rounded-full text-xs font-semibold hover:bg-[#e94560]/25 transition-colors"
-                >
+                <button onClick={() => navigate('/my-orders/' + slug)}
+                  className="inline-flex items-center gap-1.5 bg-[#e94560]/15 border border-[#e94560]/30 text-[#e94560] px-3 py-1.5 rounded-full text-xs font-semibold hover:bg-[#e94560]/25 transition-colors">
                   📋 My Orders
                 </button>
               </>
             ) : (
-              <button
-                onClick={() => setShowSignIn(true)}
-                className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 text-white/40 px-3 py-1 rounded-full text-xs hover:bg-white/10 transition-colors"
-              >
+              <button onClick={() => setShowSignIn(true)}
+                className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 text-white/50 px-3 py-1.5 rounded-full text-xs hover:bg-white/10 transition-colors">
                 Sign in to track orders →
               </button>
             )}
           </div>
         </div>
       </div>
+
+      {/* Most loved — only when the owner enabled recommendations */}
+      {recData?.enabled && recData.items?.length > 0 && !searchQuery && !vegOnly && (
+        <section className="px-4 mb-2">
+          <div className="flex items-baseline gap-2 mb-3">
+            <h2 className="text-lg font-black">🔥 Most loved here</h2>
+            <span className="text-xs text-white/30">Top sellers this month</span>
+          </div>
+          <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 snap-x">
+            {recData.items.map((r, idx) => {
+              const full = menu.flatMap(c => c.items).find(i => i.id === r.id) || r;
+              const dp = Number(full.discounted_price), p = Number(full.price);
+              const price = dp > 0 && dp < p ? dp : p;
+              const q = qtyOf(full.id);
+              return (
+                <div key={r.id} onClick={() => setSelectedItem(full)}
+                  className="snap-start flex-shrink-0 w-40 bg-white/5 border border-white/8 rounded-2xl overflow-hidden cursor-pointer active:scale-[0.98] transition-transform">
+                  <div className="relative h-28 bg-white/5">
+                    {full.image_url
+                      ? <img src={full.image_url} alt={full.name_en} className="w-full h-full object-cover" />
+                      : <div className="w-full h-full flex items-center justify-center text-4xl">🍽</div>}
+                    <span className="absolute top-2 left-2 bg-[#e94560] text-white text-[10px] font-black px-2 py-0.5 rounded-full shadow">
+                      {idx === 0 ? '👑 #1' : `#${idx + 1}`}
+                    </span>
+                  </div>
+                  <div className="p-3">
+                    <p className="font-bold text-sm leading-tight line-clamp-1">{full.name_en}</p>
+                    <div className="flex items-center justify-between mt-2">
+                      <span className="font-black text-[#e94560]">₹{price}</span>
+                      {q > 0 ? (
+                        <div className="flex items-center gap-2 bg-[#e94560] rounded-full px-1" onClick={e => e.stopPropagation()}>
+                          <button className="w-6 h-6 text-white font-black" onClick={() => updateQuantity(full.id, q - 1)}>−</button>
+                          <span className="text-white text-xs font-black">{q}</span>
+                          <button className="w-6 h-6 text-white font-black" onClick={() => addItem(full)}>+</button>
+                        </div>
+                      ) : (
+                        <button onClick={e => { e.stopPropagation(); addItem(full); toast.success(`${full.name_en} added!`, { duration: 1500 }); }}
+                          className="px-3 h-7 rounded-full bg-[#e94560]/15 border border-[#e94560]/40 text-[#e94560] text-xs font-black">ADD</button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Search + Veg filter + Category pills */}
       <div className="sticky top-0 z-30 bg-[#0F0F0F]/95 backdrop-blur-xl px-4 py-3 border-b border-white/5">
@@ -250,11 +299,11 @@ export default function MenuPage() {
 
                       <h3 className="font-bold text-sm leading-tight mb-1 line-clamp-1">{item.name_en}</h3>
 
-                      {item.description_en && (
+                      {!!item.description_en && String(item.description_en).trim() !== '0' && (
                         <p className="text-xs text-white/40 line-clamp-2 mb-2">{item.description_en}</p>
                       )}
 
-                      {item.is_combo && parseComboItems(item.combo_items).length > 0 && (
+                      {!!item.is_combo && parseComboItems(item.combo_items).length > 0 && (
                         <div className="flex flex-wrap gap-1 mb-2">
                           {parseComboItems(item.combo_items).map((comboItem, idx) => (
                             <span key={idx} className="text-xs bg-purple-500/15 border border-purple-500/25 text-purple-300 px-2 py-0.5 rounded-full">
@@ -280,15 +329,15 @@ export default function MenuPage() {
                             </>
                           );
                         })()}
-                        {item.preparation_time_mins > 0 && isAvailable && (
+                        {item.preparation_time_mins > 0 && isAvailable ? (
                           <span className="text-white/25 text-xs">· {item.preparation_time_mins}m</span>
-                        )}
-                        {item.is_combo && isAvailable && (
+                        ) : null}
+                        {!!item.is_combo && isAvailable && (
                           <span className="text-xs bg-purple-500/15 border border-purple-500/25 text-purple-300 px-1.5 py-0.5 rounded-full">
                             🎁 Combo
                           </span>
                         )}
-                        {item.is_combo && item.combo_savings > 0 && isAvailable && (
+                        {!!item.is_combo && item.combo_savings > 0 && isAvailable && (
                           <span className="text-xs bg-green-500/15 border border-green-500/25 text-green-400 px-1.5 py-0.5 rounded-full">
                             Save ₹{item.combo_savings}
                           </span>
@@ -332,18 +381,19 @@ export default function MenuPage() {
                       </div>
 
                       {isAvailable ? (
-                        <button
-                          onClick={e => {
-                            e.stopPropagation();
-                            addItem(item);
-                            toast.success(`${item.name_en} added!`, { duration: 1500 });
-                          }}
-                          className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-8 h-8 bg-[#e94560] hover:bg-[#d63050] rounded-full flex items-center justify-center shadow-lg transition-transform hover:scale-110 active:scale-95"
-                        >
-                          <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-                          </svg>
-                        </button>
+                        qtyOf(item.id) > 0 ? (
+                          <div onClick={e => e.stopPropagation()}
+                            className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center bg-[#e94560] rounded-full shadow-lg shadow-[#e94560]/30">
+                            <button className="w-8 h-8 text-white text-lg font-black" onClick={() => updateQuantity(item.id, qtyOf(item.id) - 1)}>−</button>
+                            <span className="text-white text-sm font-black w-5 text-center">{qtyOf(item.id)}</span>
+                            <button className="w-8 h-8 text-white text-lg font-black" onClick={() => addItem(item)}>+</button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={e => { e.stopPropagation(); addItem(item); toast.success(`${item.name_en} added!`, { duration: 1500 }); }}
+                            className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-5 h-8 bg-[#1a1a1a] border border-[#e94560]/60 text-[#e94560] text-xs font-black rounded-full shadow-lg hover:bg-[#e94560] hover:text-white transition-colors active:scale-95"
+                          >ADD</button>
+                        )
                       ) : (
                         <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-white/10 border border-white/15 text-white/40 text-xs font-bold px-2.5 py-1 rounded-lg whitespace-nowrap">
                           Sold out

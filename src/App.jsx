@@ -14,6 +14,7 @@ import OrderTrackingPage   from './pages/OrderTrackingPage';
 import MyOrders            from './pages/MyOrders';
 import BookingPage         from './pages/BookingPage';
 import BookingTrackPage    from './pages/BookingTrackPage';
+import BillPublicPage      from './pages/BillPublicPage';
 import SuperAdminDashboard from './pages/superadmin/SuperAdminDashboard';
 
 const queryClient = new QueryClient({
@@ -38,6 +39,7 @@ export default function App() {
           {/* Customer */}
           <Route path="/book/:slug"               element={<BookingPage />} />
           <Route path="/booking/:bookingId"         element={<BookingTrackPage />} />
+          <Route path="/bill/:token"                element={<BillPublicPage />} />
           <Route path="/menu/:slug/table/:tableId" element={<MenuPage />} />
           <Route path="/menu/:slug"                element={<MenuPage />} />
           <Route path="/order/:slug/:orderId"      element={<OrderTrackingPage />} />

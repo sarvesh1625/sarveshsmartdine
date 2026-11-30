@@ -14,6 +14,8 @@ import AnalyticsPage    from './AnalyticsPage';
 import SettingsPage     from './SettingsPage';
 import BranchesPage      from './BranchesPage';
 import BookingsAdminPage from './BookingsAdminPage';
+import BillsPage from './BillsPage';
+import BrandingPage from './BrandingPage';
 import TrialBanner      from '../../components/admin/TrialBanner';
 import TrialExpiredWall from '../../components/admin/TrialExpiredWall';
 
@@ -25,6 +27,8 @@ const NAV = [
   { to: '/admin/analytics', icon: '📊', label: 'Analytics'},
   { to: '/admin/settings',  icon: '⚙️',  label: 'Settings'},
   { to: '/admin/bookings',  icon: '📅',  label: 'Bookings'},
+  { to: '/admin/bills',     icon: '🧾',  label: 'Bills'   },
+  { to: '/admin/storefront', icon: '🎨', label: 'Storefront' },
 ];
 
 const WAITER_LABELS = {
@@ -121,7 +125,7 @@ function Sidebar({ onClose }) {
 
 export default function AdminDashboard() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { accessToken } = useAuthStore();
+  const { accessToken, user } = useAuthStore();
   const qc = useQueryClient();
   const audioCtxRef = useRef(null);
 
@@ -214,10 +218,17 @@ export default function AdminDashboard() {
     return () => socket.disconnect();
   }, [accessToken]);
 
-  // Show trial expired wall if trial is over and not on paid plan
-  if (billing && !billing.hasAccess) {
-    // return <TrialExpiredWall />;
-    return <TrialExpiredWall planExpired={!!billing.planExpired} />;
+  // Super admin opened this panel for a restaurant (see Super Admin → Restaurants)
+  let acting = null;
+  try { acting = user?.role === 'super_admin' ? JSON.parse(sessionStorage.getItem('menuvia_acting') || 'null') : null; } catch {}
+  function exitActing() {
+    try { sessionStorage.removeItem('menuvia_acting'); } catch {}
+    window.location.assign('/superadmin/restaurants');
+  }
+
+  // Show trial expired wall if trial is over and not on paid plan (never for a super admin)
+  if (billing && !billing.hasAccess && user?.role !== 'super_admin') {
+    return <TrialExpiredWall />;
   }
 
   return (
@@ -254,8 +265,15 @@ export default function AdminDashboard() {
           <div className="w-9" />
         </div>
 
+        {acting && (
+          <div className="bg-amber-500 text-black px-4 py-2 flex items-center justify-between gap-3 text-sm font-bold">
+            <span className="truncate">👁 Super admin — managing “{acting.name}”</span>
+            <button onClick={exitActing} className="bg-black/80 text-white px-3 py-1 rounded-lg text-xs flex-shrink-0">Exit</button>
+          </div>
+        )}
+
         {/* Trial banner — shows days remaining */}
-        <TrialBanner />
+        {!acting && <TrialBanner />}
 
         <main className="flex-1 overflow-y-auto">
           <Routes>
@@ -267,6 +285,8 @@ export default function AdminDashboard() {
             <Route path="settings"  element={<SettingsPage />} />
             <Route path="branches"  element={<BranchesPage />} />
             <Route path="bookings"  element={<BookingsAdminPage />} />
+            <Route path="bills"     element={<BillsPage />} />
+            <Route path="storefront" element={<BrandingPage />} />
           </Routes>
         </main>
       </div>
@@ -371,7 +391,7 @@ function DashboardHome() {
             {recentOrders.slice(0,5).map(order => (
               <div key={order.id} className="flex items-center justify-between py-2 border-b border-white/5 last:border-0">
                 <div>
-                  <span className="text-white font-bold text-sm">#{order.id.slice(0,8).toUpperCase()}</span>
+                  <span className="text-white font-bold text-sm">#{order.order_no || order.id.slice(0,8).toUpperCase()}</span>
                   {order.table_number && <span className="text-white/30 text-xs ml-2">Table {order.table_number}</span>}
                   <div className="text-white/40 text-xs mt-0.5">{order.customer_name}</div>
                 </div>

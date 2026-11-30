@@ -259,7 +259,7 @@ export default function KitchenDisplay() {
                           <div className="p-3">
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
-                                <span className="text-white font-black text-sm">#{order.id.slice(0,6).toUpperCase()}</span>
+                                <span className="text-white font-black text-sm">#{order.order_no || order.id.slice(0,6).toUpperCase()}</span>
                                 {order.table_number && (
                                   <span className={`text-xs font-bold px-2 py-0.5 rounded-lg ${C.btn} border`}>
                                     T{order.table_number}

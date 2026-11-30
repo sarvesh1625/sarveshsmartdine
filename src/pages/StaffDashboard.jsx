@@ -487,7 +487,7 @@ export default function StaffDashboard() {
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap mb-1">
-                              <span className="text-white font-black text-sm">#{order.id.slice(0,8).toUpperCase()}</span>
+                              <span className="text-white font-black text-sm">#{order.order_no || order.id.slice(0,8).toUpperCase()}</span>
                               {order.table_number && <span className="text-white/40 text-xs">Table {order.table_number}</span>}
                               <span className="text-white/30 text-xs">{dayjs(order.created_at).fromNow()}</span>
                             </div>
@@ -608,7 +608,7 @@ export default function StaffDashboard() {
               <div className="px-5 pb-8">
                 <div className="flex items-start justify-between mb-5">
                   <div>
-                    <h3 className="text-white font-black text-lg">#{selectedOrder.id.slice(0,8).toUpperCase()}</h3>
+                    <h3 className="text-white font-black text-lg">#{selectedOrder.order_no || selectedOrder.id.slice(0,8).toUpperCase()}</h3>
                     <p className="text-white/40 text-sm">{selectedOrder.customer_name} · {dayjs(selectedOrder.created_at).fromNow()}</p>
                   </div>
                   <div className={`text-xs font-bold px-3 py-1.5 rounded-xl border capitalize ${STATUS_COLORS[selectedOrder.status]?.bg} ${STATUS_COLORS[selectedOrder.status]?.border} ${STATUS_COLORS[selectedOrder.status]?.text}`}>

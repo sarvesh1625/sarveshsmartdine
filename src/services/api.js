@@ -1,8 +1,6 @@
 import axios from 'axios';
 
-const BASE = window.location.hostname === 'localhost'
-  ? 'http://localhost:5000/api/v1'
-  : '/api/v1';
+const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/v1';
 
 const api = axios.create({
   baseURL: BASE,
@@ -13,6 +11,11 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('accessToken');
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  // Super admin viewing a restaurant's panel (set from Super Admin → Restaurants → Open admin panel)
+  try {
+    const acting = JSON.parse(sessionStorage.getItem('menuvia_acting') || 'null');
+    if (acting?.id) config.headers['X-Acting-Restaurant'] = acting.id;
+  } catch {}
   return config;
 });
 

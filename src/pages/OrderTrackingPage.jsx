@@ -1,11 +1,12 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { io } from 'socket.io-client';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { getSocketUrl } from '../utils/socketUrl';
+import { alertCustomer, askNotifyPermission, notifyState } from '../utils/orderNotify';
 
 const STATUS_STEPS = [
   { key: 'placed',    icon: '📋', label: 'Order Placed',   desc: 'We received your order'          },
@@ -26,6 +27,8 @@ export default function OrderTrackingPage() {
   const [feedbackSubmitted, setFeedbackSubmitted]  = useState(false);
   const [feedbackLoading,   setFeedbackLoading]    = useState(false);
   const [connected,         setConnected]          = useState(false);
+  const [notifyPerm,        setNotifyPerm]         = useState(notifyState());
+  const prevStatus = useRef(null);
 
   /* ── Fetch order from backend ── */
   const { data, isLoading, error } = useQuery({
@@ -42,6 +45,24 @@ export default function OrderTrackingPage() {
       if (data.status === 'delivered') setShowFeedback(true);
     }
   }, [data?.status]);
+
+  /* ── Alert the customer whenever the status moves (sound + vibration + system notification) ── */
+  useEffect(() => {
+    const st = currentStatus;
+    if (!st) return;
+    const label = data?.order_no ? `Order #${data.order_no}` : 'Your order';
+    if (prevStatus.current && prevStatus.current !== st) {
+      const msg = {
+        confirmed: [`${label} confirmed`, 'The restaurant accepted your order.'],
+        preparing: [`${label} is being prepared`, 'The kitchen has started cooking.'],
+        ready:     [`${label} is READY! 🍽`, 'Your food is ready — please collect / it is coming to your table.'],
+        delivered: [`${label} delivered`, 'Enjoy your meal!'],
+        cancelled: [`${label} was cancelled`, 'Please contact the restaurant.'],
+      }[st];
+      if (msg) alertCustomer(msg[0], msg[1], { loud: st === 'ready' });
+    }
+    prevStatus.current = st;
+  }, [currentStatus, data?.order_no]);
 
   /* ── Real-time Socket.io connection ──
      Connects directly to the backend (not through the Vercel proxy) since
@@ -165,28 +186,45 @@ export default function OrderTrackingPage() {
     <div className="min-h-screen bg-[#0F0F0F] text-white pb-24">
 
       {/* Header */}
-      <div className="px-4 pt-10 pb-6 text-center border-b border-white/5">
-        <div className="text-4xl mb-3">
-          {isCancelled ? '❌' : isDelivered ? '🎉' : '⏱'}
-        </div>
-        <h1 className="text-2xl font-black mb-1">
-          {isDelivered ? 'Delivered!' : isCancelled ? 'Order Cancelled' : 'Order Tracking'}
-        </h1>
-        <p className="text-white/40 text-sm mb-2">#{orderId.slice(0, 8).toUpperCase()}</p>
-        {/* Live indicator — hide when delivered/cancelled */}
-        {!isDelivered && !isCancelled && (
-          <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs border ${
-            connected
-              ? 'bg-green-500/10 border-green-500/20 text-green-400'
-              : 'bg-white/5 border-white/10 text-white/30'
-          }`}>
-            <div className={`w-1.5 h-1.5 rounded-full ${connected ? 'bg-green-400 animate-pulse' : 'bg-white/30'}`} />
-            {connected ? 'Live updates on' : 'Connecting...'}
+      <div className="relative overflow-hidden border-b border-white/5">
+        <div className="absolute inset-0 bg-gradient-to-b from-[#e94560]/15 to-transparent" />
+        <div className="relative px-4 pt-8 pb-6 text-center">
+          <div className="flex items-center justify-center gap-2 mb-4">
+            {data.logo_url && <img src={data.logo_url} alt="" className="w-8 h-8 rounded-xl object-cover border border-white/10" />}
+            <span className="text-white/60 text-sm font-semibold">{data.restaurant_name}</span>
           </div>
-        )}
+          <p className="text-white/40 text-xs uppercase tracking-widest mb-1">
+            {isDelivered ? 'Delivered' : isCancelled ? 'Cancelled' : 'Your order number'}
+          </p>
+          <motion.div key={data.order_no || orderId} initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
+            className={`font-black leading-none mb-3 ${isCancelled ? 'text-red-400' : isDelivered ? 'text-green-400' : 'text-white'} text-7xl`}>
+            #{data.order_no || orderId.slice(0, 6).toUpperCase()}
+          </motion.div>
+          {!isDelivered && !isCancelled && (
+            <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs border ${
+              connected ? 'bg-green-500/10 border-green-500/20 text-green-400' : 'bg-white/5 border-white/10 text-white/30'}`}>
+              <div className={`w-1.5 h-1.5 rounded-full ${connected ? 'bg-green-400 animate-pulse' : 'bg-white/30'}`} />
+              {connected ? 'Live updates on' : 'Connecting...'}
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="px-4 max-w-md mx-auto mt-6 space-y-5">
+
+        {/* Ask once for permission so we can ping the customer when food is ready */}
+        {!isDelivered && !isCancelled && notifyPerm === 'default' && (
+          <button
+            onClick={async () => setNotifyPerm(await askNotifyPermission())}
+            className="w-full flex items-center gap-3 bg-yellow-500/10 border border-yellow-500/30 rounded-2xl p-4 text-left"
+          >
+            <span className="text-2xl">🔔</span>
+            <span>
+              <span className="block text-yellow-200 font-bold text-sm">Get notified when it's ready</span>
+              <span className="block text-white/40 text-xs">Tap to allow alerts — keep this page open</span>
+            </span>
+          </button>
+        )}
 
         {/* Cancelled */}
         {isCancelled && (
