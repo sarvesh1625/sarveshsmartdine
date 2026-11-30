@@ -200,7 +200,9 @@ export default function MenuManager() {
   const [editingItem,  setEditingItem]  = useState(null); // item being edited
 
   const blankItem = { category_id: '', name_en: '', name_te: '', price: '', discounted_price: '', description_en: '', is_veg: true, preparation_time_mins: 15, image_url: '', is_combo: false, combo_items: [], combo_savings: '', variants: [] };
-  const [catForm,  setCatForm]  = useState({ name_en: '', name_te: '', name_hi: '' });
+  const [catForm,  setCatForm]  = useState({ name_en: '', name_te: '', name_hi: '', image_url: '' });
+  const catPhotoRef = useRef(null);
+  const [photoCatId, setPhotoCatId] = useState(null);   // category whose photo is being changed
   const [itemForm, setItemForm] = useState(blankItem);
 
   const { data: categories = [] } = useQuery({
@@ -219,10 +221,29 @@ export default function MenuManager() {
   });
 
   const createCat = useMutation({
-    mutationFn: d => api.post('/categories', d),
-    onSuccess: () => { qc.invalidateQueries(['categories']); setShowCatForm(false); setCatForm({ name_en:'',name_te:'',name_hi:'' }); toast.success('Category added'); },
+    mutationFn: d => api.post('/categories', { ...d, image_url: d.image_url || null }),
+    onSuccess: () => { qc.invalidateQueries(['categories']); setShowCatForm(false); setCatForm({ name_en:'',name_te:'',name_hi:'',image_url:'' }); toast.success('Category added'); },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   });
+
+  // Change the photo of an existing category
+  const updateCatPhoto = useMutation({
+    mutationFn: ({ id, image_url }) => api.put(`/categories/${id}`, { image_url }),
+    onSuccess: () => { qc.invalidateQueries(['categories']); toast.success('Category photo updated'); },
+    onError: e => toast.error(e.response?.data?.message || 'Could not save the photo'),
+  });
+  async function onCatPhotoFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !photoCatId) return;
+    if (file.size > 5 * 1024 * 1024) { toast.error('Max file size is 5MB'); return; }
+    const t = toast.loading('Uploading photo…');
+    try {
+      const url = await uploadToCloudinary(file);
+      updateCatPhoto.mutate({ id: photoCatId, image_url: url });
+    } catch (err) { toast.error(err.message); }
+    finally { toast.dismiss(t); setPhotoCatId(null); }
+  }
 
   const createItem = useMutation({
     mutationFn: async ({ variants, ...d }) => {
@@ -312,6 +333,7 @@ export default function MenuManager() {
 
   return (
     <div className="p-6 max-w-4xl mx-auto">
+      <input ref={catPhotoRef} type="file" accept="image/*" className="hidden" onChange={onCatPhotoFile} />
 
       {/* Header */}
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
@@ -341,6 +363,7 @@ export default function MenuManager() {
               {[['name_en','English *'],['name_te','Telugu'],['name_hi','Hindi']].map(([k,p]) => (
                 <input key={k} placeholder={p} value={catForm[k]} onChange={e => setCatForm({...catForm,[k]:e.target.value})} className={inp} />
               ))}
+              <ImagePicker value={catForm.image_url} onChange={url => setCatForm({ ...catForm, image_url: url })} />
             </div>
             <div className="flex gap-2">
               <button onClick={() => createCat.mutate(catForm)} disabled={!catForm.name_en || createCat.isPending}
@@ -537,6 +560,11 @@ export default function MenuManager() {
           return (
             <div key={cat.id} className="mb-6">
               <h3 className="text-white/50 text-xs font-bold uppercase tracking-widest mb-3 flex items-center gap-2">
+                <button type="button" title="Change category photo"
+                  onClick={() => { setPhotoCatId(cat.id); catPhotoRef.current?.click(); }}
+                  className="w-9 h-9 rounded-xl overflow-hidden bg-white/5 border border-white/10 hover:border-[#e94560]/50 flex items-center justify-center text-sm flex-shrink-0">
+                  {cat.image_url ? <img src={cat.image_url} alt="" className="w-full h-full object-cover" /> : '📷'}
+                </button>
                 <span>{cat.name_en}</span>
                 <span className="text-white/20">({catItems.length})</span>
               </h3>

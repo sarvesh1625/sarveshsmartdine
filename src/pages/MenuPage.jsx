@@ -252,24 +252,52 @@ export default function MenuPage() {
             <span className="w-3 h-3 rounded-sm border-2 border-current" /> Veg
           </button>
         </div>
-        <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
-          {menu.map(cat => (
-            <button
-              key={cat.id}
-              onClick={() => {
-                setActiveCategory(cat.id);
-                categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              }}
-              className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                activeCategory === cat.id
-                  ? 'bg-[#e94560] text-white shadow-lg'
-                  : 'bg-white/5 text-white/60 hover:bg-white/10'
-              }`}
-            >
-              {cat.name_en}
-            </button>
-          ))}
-        </div>
+        {menu.some(c => c.image_url) ? (
+          /* Photo category rail — shown as soon as at least one category has a photo */
+          <div className="flex gap-4 mt-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
+            {menu.map(cat => {
+              const on = activeCategory === cat.id;
+              return (
+                <button key={cat.id}
+                  onClick={() => {
+                    setActiveCategory(cat.id);
+                    categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="flex-shrink-0 w-16 flex flex-col items-center gap-1.5 group">
+                  <span className={`w-14 h-14 rounded-full overflow-hidden flex items-center justify-center text-lg font-black transition-all ${
+                    on ? 'ring-2 ring-[#e94560] ring-offset-2 ring-offset-[#0F0F0F] scale-105' : 'ring-1 ring-white/10'
+                  } ${cat.image_url ? '' : 'bg-white/5 text-white/40'}`}>
+                    {cat.image_url
+                      ? <img src={cat.image_url} alt={cat.name_en} className="w-full h-full object-cover" loading="lazy" />
+                      : cat.name_en?.[0]?.toUpperCase()}
+                  </span>
+                  <span className={`text-[11px] leading-tight text-center line-clamp-2 font-semibold ${on ? 'text-[#e94560]' : 'text-white/60'}`}>
+                    {cat.name_en}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
+            {menu.map(cat => (
+              <button
+                key={cat.id}
+                onClick={() => {
+                  setActiveCategory(cat.id);
+                  categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                  activeCategory === cat.id
+                    ? 'bg-[#e94560] text-white shadow-lg'
+                    : 'bg-white/5 text-white/60 hover:bg-white/10'
+                }`}
+              >
+                {cat.name_en}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Menu items */}
@@ -290,6 +318,7 @@ export default function MenuPage() {
             transition={{ delay: ci * 0.05 }}
           >
             <div className="flex items-center gap-3 mb-4">
+              {cat.image_url && <img src={cat.image_url} alt="" className="w-11 h-11 rounded-2xl object-cover ring-1 ring-white/10" loading="lazy" />}
               <h2 className="text-lg font-black">{cat.name_en}</h2>
               <span className="text-xs text-white/30">{cat.items.length} items</span>
             </div>
