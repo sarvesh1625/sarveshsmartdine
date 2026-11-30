@@ -135,7 +135,7 @@ export default function MenuPage() {
       </div>
     ) : (
       <button onClick={e => { e.stopPropagation(); quickAdd(item); }}
-        className="px-6 h-8 bg-[#1a1a1a] border border-[#e94560]/70 text-[#e94560] text-xs font-black rounded-full shadow-md active:scale-95 transition">
+        className="px-6 h-8 bg-[#1a1a1a] border border-[#e94560]/60 text-[#e94560] text-xs font-black rounded-full shadow-md active:scale-95 transition">
         {item.variants?.length ? (shownQty(item) > 0 ? `ADD · ${shownQty(item)}` : 'ADD ▾') : 'ADD'}
       </button>
     );
@@ -263,26 +263,53 @@ export default function MenuPage() {
             <span className="w-3 h-3 rounded-sm border-2 border-current" /> Veg
           </button>
         </div>
-        <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
-          {menu.map(cat => {
-            const on = activeCategory === cat.id;
-            return (
-              <button
-                key={cat.id}
-                onClick={() => {
-                  setActiveCategory(cat.id);
-                  categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className={`flex-shrink-0 flex items-center gap-2 h-9 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
-                  cat.image_url ? 'pl-1 pr-3.5' : 'px-4'
-                } ${on ? 'bg-[#e94560] text-white shadow-lg shadow-[#e94560]/25' : 'bg-white/5 border border-white/10 text-white/65'}`}
-              >
-                {cat.image_url && <img src={cat.image_url} alt="" className="w-7 h-7 rounded-full object-cover" loading="lazy" />}
-                {cat.name_en}
-              </button>
-            );
-          })}
-        </div>
+        {menu.some(c => c.image_url) ? (
+          /* Photo rail — equal-width tiles so every circle and label lines up */
+          <div className="flex gap-3 mt-2 overflow-x-auto no-scrollbar pt-2 pb-1 px-1 -mx-1">
+            {menu.map(cat => {
+              const on = activeCategory === cat.id;
+              return (
+                <button key={cat.id}
+                  onClick={() => {
+                    setActiveCategory(cat.id);
+                    categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className="flex-shrink-0 w-[76px] flex flex-col items-center">
+                  <span className={`block w-[68px] h-[68px] rounded-full overflow-hidden transition-all ${
+                    on ? 'ring-[3px] ring-[#e94560] ring-offset-2 ring-offset-[#0F0F0F]' : 'ring-1 ring-white/10'
+                  }`}>
+                    {cat.image_url
+                      ? <img src={cat.image_url} alt={cat.name_en} className="w-full h-full object-cover" loading="lazy" />
+                      : <span className="w-full h-full flex items-center justify-center text-2xl font-black text-[#e94560]/80 bg-gradient-to-br from-[#e94560]/15 to-white/5">
+                          {cat.name_en?.[0]?.toUpperCase()}
+                        </span>}
+                  </span>
+                  <span className={`mt-2 h-8 text-[11px] leading-4 text-center line-clamp-2 font-semibold w-full ${on ? 'text-[#e94560]' : 'text-white/60'}`}>
+                    {cat.name_en}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
+            {menu.map(cat => {
+              const on = activeCategory === cat.id;
+              return (
+                <button key={cat.id}
+                  onClick={() => {
+                    setActiveCategory(cat.id);
+                    categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                  className={`flex-shrink-0 h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
+                    on ? 'bg-[#e94560] text-white shadow-lg shadow-[#e94560]/25' : 'bg-white/5 border border-white/10 text-white/65'
+                  }`}>
+                  {cat.name_en}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Menu items */}
@@ -319,85 +346,116 @@ export default function MenuPage() {
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: ii * 0.04 }}
-                    className={`flex gap-3 rounded-2xl p-3.5 border transition-all ${
+                    className={`flex gap-3 bg-white/5 border rounded-2xl p-3 transition-all ${
                       !isAvailable
-                        ? 'opacity-60 cursor-not-allowed bg-white/[0.03] border-white/5'
-                        : `cursor-pointer bg-[#171717] hover:bg-[#1c1c1c] ${
-                            highlightedItemId === item.id ? 'border-[#e94560]/60' : 'border-white/[0.06]'
+                        ? 'opacity-60 cursor-not-allowed border-white/5'
+                        : `cursor-pointer hover:bg-white/8 ${
+                            highlightedItemId === item.id
+                              ? 'border-[#e94560]/60 bg-[#e94560]/5 scale-[1.01]'
+                              : 'border-white/5'
                           }`
                     }`}
                     onClick={() => isAvailable && setSelectedItem(item)}
                   >
-                    {/* Left: details */}
-                    <div className="flex-1 min-w-0 flex flex-col">
-                      <div className="flex items-start gap-2">
-                        <span className={`mt-[3px] flex-shrink-0 w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center ${item.is_veg ? 'border-green-500' : 'border-red-500'}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${item.is_veg ? 'bg-green-500' : 'bg-red-500'}`} />
-                        </span>
-                        <h3 className="font-bold text-[15px] leading-snug">{item.name_en}</h3>
+                    <div className="flex-1 min-w-0">
+                      <div className={`w-3.5 h-3.5 rounded-sm border-2 mb-1 ${item.is_veg ? 'border-green-500' : 'border-red-500'}`}>
+                        <div className={`w-1.5 h-1.5 rounded-full m-px ${item.is_veg ? 'bg-green-500' : 'bg-red-500'}`} />
                       </div>
 
-                      {!!item.description_en && String(item.description_en).trim() !== '0' && (
-                        <p className="text-xs text-white/40 line-clamp-2 mt-1.5 ml-[22px]">{item.description_en}</p>
+                      <h3 className="font-bold text-sm leading-tight mb-1 line-clamp-1">{item.name_en}</h3>
+                      {item.variants?.length > 0 && (
+                        <p className="text-[11px] text-white/45 mb-1 line-clamp-1">{item.variants.map(v => `${v.label} ₹${v.price}`).join(' · ')}</p>
                       )}
 
-                      {item.variants?.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 mt-2 ml-[22px]">
-                          {item.variants.map(v => (
-                            <span key={v.id} className="text-[11px] text-white/70 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
-                              {v.label} <b className="text-white">₹{v.price}</b>
-                            </span>
-                          ))}
-                        </div>
+                      {!!item.description_en && String(item.description_en).trim() !== '0' && (
+                        <p className="text-xs text-white/40 line-clamp-2 mb-2">{item.description_en}</p>
                       )}
 
                       {!!item.is_combo && parseComboItems(item.combo_items).length > 0 && (
-                        <div className="flex flex-wrap gap-1 mt-2 ml-[22px]">
+                        <div className="flex flex-wrap gap-1 mb-2">
                           {parseComboItems(item.combo_items).map((comboItem, idx) => (
-                            <span key={idx} className="text-[11px] bg-purple-500/15 border border-purple-500/25 text-purple-300 px-2 py-0.5 rounded-full">
+                            <span key={idx} className="text-xs bg-purple-500/15 border border-purple-500/25 text-purple-300 px-2 py-0.5 rounded-full">
                               {comboItem.qty > 1 ? `${comboItem.qty}× ` : ''}{comboItem.name}
                             </span>
                           ))}
                         </div>
                       )}
 
-                      <div className="flex items-center gap-2 flex-wrap mt-auto pt-2.5 ml-[22px]">
+                      <div className="flex items-center gap-2 flex-wrap">
                         {(() => {
                           const dp = Number(item.discounted_price);
                           const p  = Number(item.price);
                           const hasDiscount = !isNaN(dp) && dp > 0 && dp < p;
                           return (
                             <>
-                              <span className={`font-black text-base ${isAvailable ? 'text-[#e94560]' : 'text-white/30'}`}>₹{hasDiscount ? dp : p}</span>
-                              {hasDiscount && <span className="text-white/30 text-xs line-through">₹{p}</span>}
+                              <span className={`font-black text-base ${isAvailable ? 'text-[#e94560]' : 'text-white/30'}`}>
+                                ₹{hasDiscount ? dp : p}
+                              </span>
+                              {hasDiscount && (
+                                <span className="text-white/25 text-xs line-through">₹{p}</span>
+                              )}
                             </>
                           );
                         })()}
                         {item.preparation_time_mins > 0 && isAvailable ? (
-                          <span className="text-white/30 text-xs">· {item.preparation_time_mins} min</span>
+                          <span className="text-white/25 text-xs">· {item.preparation_time_mins}m</span>
                         ) : null}
                         {!!item.is_combo && isAvailable && (
-                          <span className="text-[11px] bg-purple-500/15 border border-purple-500/25 text-purple-300 px-1.5 py-0.5 rounded-full">🎁 Combo</span>
+                          <span className="text-xs bg-purple-500/15 border border-purple-500/25 text-purple-300 px-1.5 py-0.5 rounded-full">
+                            🎁 Combo
+                          </span>
                         )}
                         {!!item.is_combo && item.combo_savings > 0 && isAvailable && (
-                          <span className="text-[11px] bg-green-500/15 border border-green-500/25 text-green-400 px-1.5 py-0.5 rounded-full">Save ₹{item.combo_savings}</span>
+                          <span className="text-xs bg-green-500/15 border border-green-500/25 text-green-400 px-1.5 py-0.5 rounded-full">
+                            Save ₹{item.combo_savings}
+                          </span>
+                        )}
+                        {!isAvailable && (
+                          <span className="text-xs bg-red-500/15 border border-red-500/25 text-red-400 px-2 py-0.5 rounded-full font-bold">
+                            🚫 Sold Out
+                          </span>
                         )}
                       </div>
                     </div>
 
-                    {/* Right: photo (when there is one) + add button. Without a photo the card is simply text + button. */}
-                    {item.image_url ? (
-                      <div className="flex-shrink-0 w-[104px] flex flex-col items-center">
-                        <div className="w-[104px] h-[104px] rounded-xl overflow-hidden bg-white/5">
-                          <img src={item.image_url} alt={item.name_en} loading="lazy"
+                    <div className="relative flex-shrink-0">
+                      <div className="w-24 h-24 rounded-xl overflow-hidden bg-white/5 relative">
+                        {item.image_url ? (
+                          <img
+                            src={item.image_url}
+                            alt={item.name_en}
                             className={`w-full h-full object-cover ${!isAvailable ? 'opacity-40 grayscale' : ''}`}
-                            onError={e => { e.currentTarget.parentElement.style.display = 'none'; }} />
-                        </div>
-                        <div className="-mt-4 relative">{renderAdd(item, isAvailable)}</div>
+                            onError={e => {
+                              e.target.style.display = 'none';
+                              e.target.nextSibling.style.display = 'flex';
+                            }}
+                          />
+                        ) : null}
+                        <div
+                          className="w-full h-full items-center justify-center text-3xl"
+                          style={{
+                            display: item.image_url ? 'none' : 'flex',
+                            opacity: isAvailable ? 1 : 0.4,
+                          }}
+                        >🍽</div>
+
+                        {!isAvailable && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/55 rounded-xl">
+                            <span className="text-white text-xs font-black bg-red-500/90 px-2 py-1 rounded-lg">
+                              Sold Out
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    ) : (
-                      <div className="flex-shrink-0 flex items-end">{renderAdd(item, isAvailable)}</div>
-                    )}
+
+                      {isAvailable ? (
+                        <div className="absolute -bottom-2 left-1/2 -translate-x-1/2">{renderAdd(item, isAvailable)}</div>
+                      ) : (
+                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-white/10 border border-white/15 text-white/40 text-xs font-bold px-2.5 py-1 rounded-lg whitespace-nowrap">
+                          Sold out
+                        </div>
+                      )}
+                    </div>
                   </motion.div>
                 );
               })}
