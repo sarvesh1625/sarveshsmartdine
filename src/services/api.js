@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000') + '/api/v1';
+// strip trailing slashes so a VITE_API_URL like "https://x.onrender.com/" can't produce "//api/v1" (404)
+const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, '') + '/api/v1';
 
 const api = axios.create({
   baseURL: BASE,
