@@ -307,11 +307,12 @@ export default function MenuManager() {
     }
     const payload = {
       ...itemForm,
+      is_veg:           !!itemForm.is_veg,
       variants: rows.map(v => ({ ...(v.id ? { id: v.id } : {}), label: String(v.label).trim(), price: Number(v.price) })),
       price:            Number(itemForm.price),
       discounted_price: itemForm.discounted_price && Number(itemForm.discounted_price) > 0 ? Number(itemForm.discounted_price) : null,
       image_url:        itemForm.image_url || null,
-      is_combo:         itemForm.is_combo ? 1 : 0,
+      is_combo:         !!itemForm.is_combo,
       combo_items:      itemForm.is_combo && itemForm.combo_items?.length ? itemForm.combo_items : null,
       combo_savings:    itemForm.combo_savings ? Number(itemForm.combo_savings) : null,
       tags:             itemForm.is_combo ? ['combo'] : null,
@@ -390,9 +391,9 @@ export default function MenuManager() {
 
               {/* Category */}
               <div className="col-span-2">
-                <select value={itemForm.category_id} onChange={e => setItemForm({...itemForm,category_id:e.target.value})} className={inp}>
-                  <option value="">Select Category *</option>
-                  {categories.map(c => <option key={c.id} value={c.id}>{c.name_en}</option>)}
+                <select style={{ colorScheme: 'dark' }} value={itemForm.category_id} onChange={e => setItemForm({...itemForm,category_id:e.target.value})} className={inp}>
+                  <option style={{ background: '#1a1a1a', color: '#fff' }} value="">Select Category *</option>
+                  {categories.map(c => <option style={{ background: '#1a1a1a', color: '#fff' }} key={c.id} value={c.id}>{c.name_en}</option>)}
                 </select>
               </div>
 
