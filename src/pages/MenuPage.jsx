@@ -124,6 +124,22 @@ export default function MenuPage() {
               name_en: `${item.name_en} (${v.label})`, price: v.price, discounted_price: null, variants: undefined });
     toast.success(`${item.name_en} (${v.label}) added!`, { duration: 1500 });
   };
+  const renderAdd = (item, isAvailable) => {
+    if (!isAvailable) return <span className="text-white/40 text-[11px] font-bold bg-white/5 px-3 h-8 rounded-full flex items-center">Sold out</span>;
+    const q = item.variants?.length ? 0 : qtyOf(item.id);
+    return q > 0 ? (
+      <div onClick={e => e.stopPropagation()} className="flex items-center bg-[#e94560] rounded-full shadow-lg shadow-[#e94560]/30 h-8">
+        <button className="w-8 h-8 text-white text-lg font-black leading-none" onClick={() => updateQuantity(item.id, q - 1)}>−</button>
+        <span className="text-white text-sm font-black w-5 text-center">{q}</span>
+        <button className="w-8 h-8 text-white text-lg font-black leading-none" onClick={() => addItem(item)}>+</button>
+      </div>
+    ) : (
+      <button onClick={e => { e.stopPropagation(); quickAdd(item); }}
+        className="px-6 h-8 bg-[#1a1a1a] border border-[#e94560]/70 text-[#e94560] text-xs font-black rounded-full shadow-md active:scale-95 transition">
+        {item.variants?.length ? (shownQty(item) > 0 ? `ADD · ${shownQty(item)}` : 'ADD ▾') : 'ADD'}
+      </button>
+    );
+  };
   const shownQty = (item) => item.variants?.length
     ? cartItems.filter(i => i.menuItemId === item.id).reduce((s, i) => s + i.quantity, 0)
     : qtyOf(item.id);
@@ -137,43 +153,38 @@ export default function MenuPage() {
           <img src={restaurant.logo_url} alt="" aria-hidden
             className="absolute inset-0 w-full h-full object-cover opacity-20 blur-2xl scale-125" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-b from-[#e94560]/15 via-[#1a1a2e]/70 to-[#0F0F0F]" />
-        <div className="relative px-5 pt-12 pb-7 text-center">
-          <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}
-            className="mx-auto mb-4 w-24 h-24 rounded-[28px] p-[3px] bg-gradient-to-br from-[#e94560] to-[#ff9a8b] shadow-2xl shadow-[#e94560]/30">
+        <div className="absolute inset-0 bg-gradient-to-b from-[#e94560]/15 via-[#1a1a2e]/60 to-[#0F0F0F]" />
+        <div className="relative px-5 pt-7 pb-5 flex flex-col items-center text-center">
+          <div className="w-[72px] h-[72px] rounded-[22px] p-[2.5px] bg-gradient-to-br from-[#e94560] to-[#ff9a8b] shadow-xl shadow-[#e94560]/25">
             {restaurant.logo_url ? (
-              <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full rounded-[25px] object-cover bg-[#111]" />
+              <img src={restaurant.logo_url} alt={restaurant.name} className="w-full h-full rounded-[19.5px] object-cover bg-[#111]" />
             ) : (
-              <div className="w-full h-full rounded-[25px] bg-[#111] flex items-center justify-center text-4xl font-black text-[#e94560]">
+              <div className="w-full h-full rounded-[19.5px] bg-[#111] flex items-center justify-center text-3xl font-black text-[#e94560]">
                 {restaurant.name?.[0]?.toUpperCase()}
               </div>
             )}
-          </motion.div>
-          <motion.h1 initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}
-            className="text-3xl font-black tracking-tight">
-            {restaurant.name}
-          </motion.h1>
-          <p className="text-white/40 text-xs mt-1">Scan · Order · Enjoy</p>
-          <div className="mt-4 flex items-center justify-center gap-2 flex-wrap">
+          </div>
+          <h1 className="text-2xl font-black tracking-tight mt-3 leading-tight">{restaurant.name}</h1>
+          <div className="mt-3 flex items-center justify-center gap-2 flex-wrap">
             {tableId && (
-              <div className="inline-flex items-center gap-1.5 bg-white/10 backdrop-blur px-3 py-1.5 rounded-full text-xs font-semibold text-white/85">
+              <span className="inline-flex items-center gap-1.5 bg-white/10 px-3 py-1.5 rounded-full text-xs font-semibold text-white/85">
                 <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
                 Table {tableId}
-              </div>
+              </span>
             )}
             {isLoggedIn() ? (
               <>
-                <div className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full text-xs text-white/60">
+                <span className="inline-flex items-center gap-1 bg-white/5 border border-white/10 px-3 py-1.5 rounded-full text-xs text-white/60 max-w-[140px] truncate">
                   👤 {customer?.name}
-                </div>
+                </span>
                 <button onClick={() => navigate('/my-orders/' + slug)}
-                  className="inline-flex items-center gap-1.5 bg-[#e94560]/15 border border-[#e94560]/30 text-[#e94560] px-3 py-1.5 rounded-full text-xs font-semibold hover:bg-[#e94560]/25 transition-colors">
+                  className="inline-flex items-center gap-1 bg-[#e94560]/15 border border-[#e94560]/30 text-[#e94560] px-3 py-1.5 rounded-full text-xs font-semibold">
                   📋 My Orders
                 </button>
               </>
             ) : (
               <button onClick={() => setShowSignIn(true)}
-                className="inline-flex items-center gap-1.5 bg-white/5 border border-white/10 text-white/50 px-3 py-1.5 rounded-full text-xs hover:bg-white/10 transition-colors">
+                className="inline-flex items-center gap-1 bg-white/5 border border-white/10 text-white/50 px-3 py-1.5 rounded-full text-xs">
                 Sign in to track orders →
               </button>
             )}
@@ -196,7 +207,7 @@ export default function MenuPage() {
               const q = full.variants?.length ? 0 : qtyOf(full.id);
               return (
                 <div key={r.id} onClick={() => setSelectedItem(full)}
-                  className="snap-start flex-shrink-0 w-40 bg-white/5 border border-white/8 rounded-2xl overflow-hidden cursor-pointer active:scale-[0.98] transition-transform">
+                  className="snap-start flex-shrink-0 w-40 bg-white/5 border border-white/10 rounded-2xl overflow-hidden cursor-pointer active:scale-[0.98] transition-transform">
                   <div className="relative h-28 bg-white/5">
                     {full.image_url
                       ? <img src={full.image_url} alt={full.name_en} className="w-full h-full object-cover" />
@@ -252,52 +263,26 @@ export default function MenuPage() {
             <span className="w-3 h-3 rounded-sm border-2 border-current" /> Veg
           </button>
         </div>
-        {menu.some(c => c.image_url) ? (
-          /* Photo category rail — shown as soon as at least one category has a photo */
-          <div className="flex gap-4 mt-3 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
-            {menu.map(cat => {
-              const on = activeCategory === cat.id;
-              return (
-                <button key={cat.id}
-                  onClick={() => {
-                    setActiveCategory(cat.id);
-                    categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                  className="flex-shrink-0 w-16 flex flex-col items-center gap-1.5 group">
-                  <span className={`w-14 h-14 rounded-full overflow-hidden flex items-center justify-center text-lg font-black transition-all ${
-                    on ? 'ring-2 ring-[#e94560] ring-offset-2 ring-offset-[#0F0F0F] scale-105' : 'ring-1 ring-white/10'
-                  } ${cat.image_url ? '' : 'bg-white/5 text-white/40'}`}>
-                    {cat.image_url
-                      ? <img src={cat.image_url} alt={cat.name_en} className="w-full h-full object-cover" loading="lazy" />
-                      : cat.name_en?.[0]?.toUpperCase()}
-                  </span>
-                  <span className={`text-[11px] leading-tight text-center line-clamp-2 font-semibold ${on ? 'text-[#e94560]' : 'text-white/60'}`}>
-                    {cat.name_en}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
-            {menu.map(cat => (
+        <div className="flex gap-2 mt-3 overflow-x-auto no-scrollbar pb-1">
+          {menu.map(cat => {
+            const on = activeCategory === cat.id;
+            return (
               <button
                 key={cat.id}
                 onClick={() => {
                   setActiveCategory(cat.id);
                   categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
-                className={`flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                  activeCategory === cat.id
-                    ? 'bg-[#e94560] text-white shadow-lg'
-                    : 'bg-white/5 text-white/60 hover:bg-white/10'
-                }`}
+                className={`flex-shrink-0 flex items-center gap-2 h-9 rounded-full text-xs font-bold transition-all whitespace-nowrap ${
+                  cat.image_url ? 'pl-1 pr-3.5' : 'px-4'
+                } ${on ? 'bg-[#e94560] text-white shadow-lg shadow-[#e94560]/25' : 'bg-white/5 border border-white/10 text-white/65'}`}
               >
+                {cat.image_url && <img src={cat.image_url} alt="" className="w-7 h-7 rounded-full object-cover" loading="lazy" />}
                 {cat.name_en}
               </button>
-            ))}
-          </div>
-        )}
+            );
+          })}
+        </div>
       </div>
 
       {/* Menu items */}
@@ -318,9 +303,9 @@ export default function MenuPage() {
             transition={{ delay: ci * 0.05 }}
           >
             <div className="flex items-center gap-3 mb-4">
-              {cat.image_url && <img src={cat.image_url} alt="" className="w-11 h-11 rounded-2xl object-cover ring-1 ring-white/10" loading="lazy" />}
               <h2 className="text-lg font-black">{cat.name_en}</h2>
-              <span className="text-xs text-white/30">{cat.items.length} items</span>
+              <span className="text-xs text-white/30">{cat.items.length} {cat.items.length === 1 ? 'item' : 'items'}</span>
+              <span className="flex-1 h-px bg-white/5" />
             </div>
 
             <div className="grid grid-cols-1 gap-3">
@@ -334,129 +319,85 @@ export default function MenuPage() {
                     initial={{ opacity: 0, x: -10 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: ii * 0.04 }}
-                    className={`flex gap-3 bg-white/5 border rounded-2xl p-3 transition-all ${
+                    className={`flex gap-3 rounded-2xl p-3.5 border transition-all ${
                       !isAvailable
-                        ? 'opacity-60 cursor-not-allowed border-white/5'
-                        : `cursor-pointer hover:bg-white/8 ${
-                            highlightedItemId === item.id
-                              ? 'border-[#e94560]/60 bg-[#e94560]/5 scale-[1.01]'
-                              : 'border-white/5'
+                        ? 'opacity-60 cursor-not-allowed bg-white/[0.03] border-white/5'
+                        : `cursor-pointer bg-[#171717] hover:bg-[#1c1c1c] ${
+                            highlightedItemId === item.id ? 'border-[#e94560]/60' : 'border-white/[0.06]'
                           }`
                     }`}
                     onClick={() => isAvailable && setSelectedItem(item)}
                   >
-                    <div className="flex-1 min-w-0">
-                      <div className={`w-3.5 h-3.5 rounded-sm border-2 mb-1 ${item.is_veg ? 'border-green-500' : 'border-red-500'}`}>
-                        <div className={`w-1.5 h-1.5 rounded-full m-px ${item.is_veg ? 'bg-green-500' : 'bg-red-500'}`} />
+                    {/* Left: details */}
+                    <div className="flex-1 min-w-0 flex flex-col">
+                      <div className="flex items-start gap-2">
+                        <span className={`mt-[3px] flex-shrink-0 w-3.5 h-3.5 rounded-sm border-2 flex items-center justify-center ${item.is_veg ? 'border-green-500' : 'border-red-500'}`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${item.is_veg ? 'bg-green-500' : 'bg-red-500'}`} />
+                        </span>
+                        <h3 className="font-bold text-[15px] leading-snug">{item.name_en}</h3>
                       </div>
 
-                      <h3 className="font-bold text-sm leading-tight mb-1 line-clamp-1">{item.name_en}</h3>
-                      {item.variants?.length > 0 && (
-                        <p className="text-[11px] text-white/45 mb-1 line-clamp-1">{item.variants.map(v => `${v.label} ₹${v.price}`).join(' · ')}</p>
+                      {!!item.description_en && String(item.description_en).trim() !== '0' && (
+                        <p className="text-xs text-white/40 line-clamp-2 mt-1.5 ml-[22px]">{item.description_en}</p>
                       )}
 
-                      {!!item.description_en && String(item.description_en).trim() !== '0' && (
-                        <p className="text-xs text-white/40 line-clamp-2 mb-2">{item.description_en}</p>
+                      {item.variants?.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 mt-2 ml-[22px]">
+                          {item.variants.map(v => (
+                            <span key={v.id} className="text-[11px] text-white/70 bg-white/5 border border-white/10 px-2 py-0.5 rounded-md">
+                              {v.label} <b className="text-white">₹{v.price}</b>
+                            </span>
+                          ))}
+                        </div>
                       )}
 
                       {!!item.is_combo && parseComboItems(item.combo_items).length > 0 && (
-                        <div className="flex flex-wrap gap-1 mb-2">
+                        <div className="flex flex-wrap gap-1 mt-2 ml-[22px]">
                           {parseComboItems(item.combo_items).map((comboItem, idx) => (
-                            <span key={idx} className="text-xs bg-purple-500/15 border border-purple-500/25 text-purple-300 px-2 py-0.5 rounded-full">
+                            <span key={idx} className="text-[11px] bg-purple-500/15 border border-purple-500/25 text-purple-300 px-2 py-0.5 rounded-full">
                               {comboItem.qty > 1 ? `${comboItem.qty}× ` : ''}{comboItem.name}
                             </span>
                           ))}
                         </div>
                       )}
 
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap mt-auto pt-2.5 ml-[22px]">
                         {(() => {
                           const dp = Number(item.discounted_price);
                           const p  = Number(item.price);
                           const hasDiscount = !isNaN(dp) && dp > 0 && dp < p;
                           return (
                             <>
-                              <span className={`font-black text-base ${isAvailable ? 'text-[#e94560]' : 'text-white/30'}`}>
-                                ₹{hasDiscount ? dp : p}
-                              </span>
-                              {hasDiscount && (
-                                <span className="text-white/25 text-xs line-through">₹{p}</span>
-                              )}
+                              <span className={`font-black text-base ${isAvailable ? 'text-[#e94560]' : 'text-white/30'}`}>₹{hasDiscount ? dp : p}</span>
+                              {hasDiscount && <span className="text-white/30 text-xs line-through">₹{p}</span>}
                             </>
                           );
                         })()}
                         {item.preparation_time_mins > 0 && isAvailable ? (
-                          <span className="text-white/25 text-xs">· {item.preparation_time_mins}m</span>
+                          <span className="text-white/30 text-xs">· {item.preparation_time_mins} min</span>
                         ) : null}
                         {!!item.is_combo && isAvailable && (
-                          <span className="text-xs bg-purple-500/15 border border-purple-500/25 text-purple-300 px-1.5 py-0.5 rounded-full">
-                            🎁 Combo
-                          </span>
+                          <span className="text-[11px] bg-purple-500/15 border border-purple-500/25 text-purple-300 px-1.5 py-0.5 rounded-full">🎁 Combo</span>
                         )}
                         {!!item.is_combo && item.combo_savings > 0 && isAvailable && (
-                          <span className="text-xs bg-green-500/15 border border-green-500/25 text-green-400 px-1.5 py-0.5 rounded-full">
-                            Save ₹{item.combo_savings}
-                          </span>
-                        )}
-                        {!isAvailable && (
-                          <span className="text-xs bg-red-500/15 border border-red-500/25 text-red-400 px-2 py-0.5 rounded-full font-bold">
-                            🚫 Sold Out
-                          </span>
+                          <span className="text-[11px] bg-green-500/15 border border-green-500/25 text-green-400 px-1.5 py-0.5 rounded-full">Save ₹{item.combo_savings}</span>
                         )}
                       </div>
                     </div>
 
-                    <div className="relative flex-shrink-0">
-                      <div className="w-24 h-24 rounded-xl overflow-hidden bg-white/5 relative">
-                        {item.image_url ? (
-                          <img
-                            src={item.image_url}
-                            alt={item.name_en}
+                    {/* Right: photo (when there is one) + add button. Without a photo the card is simply text + button. */}
+                    {item.image_url ? (
+                      <div className="flex-shrink-0 w-[104px] flex flex-col items-center">
+                        <div className="w-[104px] h-[104px] rounded-xl overflow-hidden bg-white/5">
+                          <img src={item.image_url} alt={item.name_en} loading="lazy"
                             className={`w-full h-full object-cover ${!isAvailable ? 'opacity-40 grayscale' : ''}`}
-                            onError={e => {
-                              e.target.style.display = 'none';
-                              e.target.nextSibling.style.display = 'flex';
-                            }}
-                          />
-                        ) : null}
-                        <div
-                          className="w-full h-full items-center justify-center text-3xl"
-                          style={{
-                            display: item.image_url ? 'none' : 'flex',
-                            opacity: isAvailable ? 1 : 0.4,
-                          }}
-                        >🍽</div>
-
-                        {!isAvailable && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-black/55 rounded-xl">
-                            <span className="text-white text-xs font-black bg-red-500/90 px-2 py-1 rounded-lg">
-                              Sold Out
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      {isAvailable ? (
-                        (item.variants?.length ? 0 : qtyOf(item.id)) > 0 ? (
-                          <div onClick={e => e.stopPropagation()}
-                            className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center bg-[#e94560] rounded-full shadow-lg shadow-[#e94560]/30">
-                            <button className="w-8 h-8 text-white text-lg font-black" onClick={() => updateQuantity(item.id, qtyOf(item.id) - 1)}>−</button>
-                            <span className="text-white text-sm font-black w-5 text-center">{qtyOf(item.id)}</span>
-                            <button className="w-8 h-8 text-white text-lg font-black" onClick={() => addItem(item)}>+</button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={e => { e.stopPropagation(); quickAdd(item); }}
-                            className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-5 h-8 bg-[#1a1a1a] border border-[#e94560]/60 text-[#e94560] text-xs font-black rounded-full shadow-lg hover:bg-[#e94560] hover:text-white transition-colors active:scale-95"
-                          
-                          >{item.variants?.length ? (shownQty(item) > 0 ? `ADD · ${shownQty(item)}` : 'ADD ▾') : 'ADD'}</button>
-                        )
-                      ) : (
-                        <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-white/10 border border-white/15 text-white/40 text-xs font-bold px-2.5 py-1 rounded-lg whitespace-nowrap">
-                          Sold out
+                            onError={e => { e.currentTarget.parentElement.style.display = 'none'; }} />
                         </div>
-                      )}
-                    </div>
+                        <div className="-mt-4 relative">{renderAdd(item, isAvailable)}</div>
+                      </div>
+                    ) : (
+                      <div className="flex-shrink-0 flex items-end">{renderAdd(item, isAvailable)}</div>
+                    )}
                   </motion.div>
                 );
               })}
