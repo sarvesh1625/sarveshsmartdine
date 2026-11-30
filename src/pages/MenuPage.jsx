@@ -23,6 +23,7 @@ export default function MenuPage() {
 
   const [activeCategory,    setActiveCategory]  = useState(null);
   const [selectedItem,      setSelectedItem]     = useState(null);
+  const [variantItem,       setVariantItem]      = useState(null);   // dish whose size is being chosen
   const [cartOpen,          setCartOpen]         = useState(false);
   const [searchQuery,       setSearchQuery]      = useState('');
   const [vegOnly,           setVegOnly]          = useState(false);
@@ -43,6 +44,13 @@ export default function MenuPage() {
   });
   const upiId        = paymentSettings?.upi_id      || null;
   const tableUpiOnly = paymentSettings?.tableUpiOnly || false;
+
+  // Sizes (Half / Full …) per dish — empty for restaurants that don't use them
+  const { data: variantMap = {} } = useQuery({
+    queryKey: ['variants', slug],
+    queryFn:  () => axios.get(`/api/v1/menu-variants/public/${slug}`).then(r => r.data.data || {}).catch(() => ({})),
+    staleTime: 60 * 1000,
+  });
 
   // Top sellers — only returns items when the restaurant owner switched recommendations on
   const { data: recData } = useQuery({
@@ -102,7 +110,23 @@ export default function MenuPage() {
     </div>
   );
 
-  const { restaurant, menu } = data;
+  const { restaurant } = data;
+  const menu = data.menu.map(c => ({ ...c, items: (c.items || []).map(i => ({ ...i, variants: variantMap[i.id] || [] })) }));
+
+  // Dishes with sizes open a size picker; everything else adds straight away
+  const quickAdd = (item) => {
+    if (item.variants?.length) { setSelectedItem(null); setVariantItem(item); return; }
+    addItem(item);
+    toast.success(`${item.name_en} added!`, { duration: 1500 });
+  };
+  const addVariant = (item, v) => {
+    addItem({ ...item, id: `${item.id}#${v.id}`, menuItemId: item.id, variantId: v.id,
+              name_en: `${item.name_en} (${v.label})`, price: v.price, discounted_price: null, variants: undefined });
+    toast.success(`${item.name_en} (${v.label}) added!`, { duration: 1500 });
+  };
+  const shownQty = (item) => item.variants?.length
+    ? cartItems.filter(i => i.menuItemId === item.id).reduce((s, i) => s + i.quantity, 0)
+    : qtyOf(item.id);
 
   return (
     <div className="min-h-screen bg-[#0F0F0F] text-white">
@@ -166,10 +190,10 @@ export default function MenuPage() {
           </div>
           <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 snap-x">
             {recData.items.map((r, idx) => {
-              const full = menu.flatMap(c => c.items).find(i => i.id === r.id) || r;
+              const full = menu.flatMap(c => c.items).find(i => i.id === r.id) || { ...r, variants: variantMap[r.id] || [] };
               const dp = Number(full.discounted_price), p = Number(full.price);
               const price = dp > 0 && dp < p ? dp : p;
-              const q = qtyOf(full.id);
+              const q = full.variants?.length ? 0 : qtyOf(full.id);
               return (
                 <div key={r.id} onClick={() => setSelectedItem(full)}
                   className="snap-start flex-shrink-0 w-40 bg-white/5 border border-white/8 rounded-2xl overflow-hidden cursor-pointer active:scale-[0.98] transition-transform">
@@ -192,7 +216,7 @@ export default function MenuPage() {
                           <button className="w-6 h-6 text-white font-black" onClick={() => addItem(full)}>+</button>
                         </div>
                       ) : (
-                        <button onClick={e => { e.stopPropagation(); addItem(full); toast.success(`${full.name_en} added!`, { duration: 1500 }); }}
+                        <button onClick={e => { e.stopPropagation(); quickAdd(full); }}
                           className="px-3 h-7 rounded-full bg-[#e94560]/15 border border-[#e94560]/40 text-[#e94560] text-xs font-black">ADD</button>
                       )}
                     </div>
@@ -298,6 +322,9 @@ export default function MenuPage() {
                       </div>
 
                       <h3 className="font-bold text-sm leading-tight mb-1 line-clamp-1">{item.name_en}</h3>
+                      {item.variants?.length > 0 && (
+                        <p className="text-[11px] text-white/45 mb-1 line-clamp-1">{item.variants.map(v => `${v.label} ₹${v.price}`).join(' · ')}</p>
+                      )}
 
                       {!!item.description_en && String(item.description_en).trim() !== '0' && (
                         <p className="text-xs text-white/40 line-clamp-2 mb-2">{item.description_en}</p>
@@ -381,7 +408,7 @@ export default function MenuPage() {
                       </div>
 
                       {isAvailable ? (
-                        qtyOf(item.id) > 0 ? (
+                        (item.variants?.length ? 0 : qtyOf(item.id)) > 0 ? (
                           <div onClick={e => e.stopPropagation()}
                             className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center bg-[#e94560] rounded-full shadow-lg shadow-[#e94560]/30">
                             <button className="w-8 h-8 text-white text-lg font-black" onClick={() => updateQuantity(item.id, qtyOf(item.id) - 1)}>−</button>
@@ -390,9 +417,10 @@ export default function MenuPage() {
                           </div>
                         ) : (
                           <button
-                            onClick={e => { e.stopPropagation(); addItem(item); toast.success(`${item.name_en} added!`, { duration: 1500 }); }}
+                            onClick={e => { e.stopPropagation(); quickAdd(item); }}
                             className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-5 h-8 bg-[#1a1a1a] border border-[#e94560]/60 text-[#e94560] text-xs font-black rounded-full shadow-lg hover:bg-[#e94560] hover:text-white transition-colors active:scale-95"
-                          >ADD</button>
+                          
+                          >{item.variants?.length ? (shownQty(item) > 0 ? `ADD · ${shownQty(item)}` : 'ADD ▾') : 'ADD'}</button>
                         )
                       ) : (
                         <div className="absolute -bottom-3 left-1/2 -translate-x-1/2 bg-white/10 border border-white/15 text-white/40 text-xs font-bold px-2.5 py-1 rounded-lg whitespace-nowrap">
@@ -451,10 +479,44 @@ export default function MenuPage() {
         item={selectedItem}
         onClose={() => setSelectedItem(null)}
         onAdd={item => {
+          const full = menu.flatMap(c => c.items).find(i => i.id === item.id) || item;
+          if (full.variants?.length) { setVariantItem(full); return; }
           addItem(item);
           toast.success(`${item.name_en} added!`);
         }}
       />
+
+      {/* Size picker (Half / Full …) */}
+      <AnimatePresence>
+        {variantItem && (
+          <>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/70 z-[60]" onClick={() => setVariantItem(null)} />
+            <motion.div initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', damping: 30 }}
+              className="fixed bottom-0 left-0 right-0 z-[61] bg-[#161616] rounded-t-3xl p-5 pb-8 max-w-md mx-auto">
+              <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mb-4" />
+              <h3 className="font-black text-lg">{variantItem.name_en}</h3>
+              <p className="text-white/40 text-xs mb-4">Choose a size</p>
+              <div className="space-y-2">
+                {variantItem.variants.map(v => {
+                  const inCart = cartItems.find(i => i.id === `${variantItem.id}#${v.id}`)?.quantity || 0;
+                  return (
+                    <button key={v.id} onClick={() => addVariant(variantItem, v)}
+                      className="w-full flex items-center justify-between bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl px-4 py-3.5 active:scale-[0.99] transition">
+                      <span className="font-bold">{v.label}{inCart > 0 && <span className="ml-2 text-xs text-[#e94560]">× {inCart} in cart</span>}</span>
+                      <span className="flex items-center gap-3">
+                        <span className="font-black text-[#e94560]">₹{v.price}</span>
+                        <span className="w-8 h-8 rounded-full bg-[#e94560] text-white flex items-center justify-center font-black">+</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              <button onClick={() => setVariantItem(null)} className="w-full mt-4 text-white/50 text-sm font-semibold py-2">Done</button>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       {showSignIn && (
         <CustomerSignIn

@@ -117,7 +117,7 @@ export default function CartDrawer({ open, onClose, restaurant, slug, tableId, u
         specialInstructions: instructions || null,
         couponCode:          couponApplied?.code || null,
         paymentMethod:       upiOnly ? 'upi' : payMethod,
-        items: items.map(i => ({ menuItemId: Number(i.id), quantity: i.quantity })),
+        items: items.map(i => ({ menuItemId: Number(i.menuItemId ?? i.id), quantity: i.quantity, ...(i.variantId ? { variantId: Number(i.variantId) } : {}) })),
       });
 
       const newOrderId = data.data.orderId;

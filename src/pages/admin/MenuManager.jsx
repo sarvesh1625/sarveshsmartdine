@@ -199,7 +199,7 @@ export default function MenuManager() {
   const [showItemForm, setShowItemForm] = useState(false);
   const [editingItem,  setEditingItem]  = useState(null); // item being edited
 
-  const blankItem = { category_id: '', name_en: '', name_te: '', price: '', discounted_price: '', description_en: '', is_veg: true, preparation_time_mins: 15, image_url: '', is_combo: false, combo_items: [], combo_savings: '' };
+  const blankItem = { category_id: '', name_en: '', name_te: '', price: '', discounted_price: '', description_en: '', is_veg: true, preparation_time_mins: 15, image_url: '', is_combo: false, combo_items: [], combo_savings: '', variants: [] };
   const [catForm,  setCatForm]  = useState({ name_en: '', name_te: '', name_hi: '' });
   const [itemForm, setItemForm] = useState(blankItem);
 
@@ -212,6 +212,12 @@ export default function MenuManager() {
     queryFn:  () => api.get('/menu-items').then(r => r.data.data),
   });
 
+  // Sizes (Half / Full …) per item
+  const { data: variantMap = {} } = useQuery({
+    queryKey: ['menu-variants'],
+    queryFn:  () => api.get('/menu-variants/admin').then(r => r.data.data).catch(() => ({})),
+  });
+
   const createCat = useMutation({
     mutationFn: d => api.post('/categories', d),
     onSuccess: () => { qc.invalidateQueries(['categories']); setShowCatForm(false); setCatForm({ name_en:'',name_te:'',name_hi:'' }); toast.success('Category added'); },
@@ -219,14 +225,22 @@ export default function MenuManager() {
   });
 
   const createItem = useMutation({
-    mutationFn: d => api.post('/menu-items', d),
-    onSuccess: () => { qc.invalidateQueries(['menu-items']); setShowItemForm(false); setItemForm(blankItem); toast.success('Item added!'); },
+    mutationFn: async ({ variants, ...d }) => {
+      const r = await api.post('/menu-items', d);
+      if (variants?.length) await api.put(`/menu-variants/${r.data.data.id}`, { variants });
+      return r;
+    },
+    onSuccess: () => { qc.invalidateQueries(['menu-items']); qc.invalidateQueries(['menu-variants']); setShowItemForm(false); setItemForm(blankItem); toast.success('Item added!'); },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   });
 
   const updateItem = useMutation({
-    mutationFn: ({ id, data }) => api.put(`/menu-items/${id}`, data),
-    onSuccess: () => { qc.invalidateQueries(['menu-items']); setEditingItem(null); toast.success('Item updated!'); },
+    mutationFn: async ({ id, data: { variants, ...d } }) => {
+      const r = await api.patch(`/menu-items/${id}`, d);
+      await api.put(`/menu-variants/${id}`, { variants: variants || [] });
+      return r;
+    },
+    onSuccess: () => { qc.invalidateQueries(['menu-items']); qc.invalidateQueries(['menu-variants']); setEditingItem(null); toast.success('Item updated!'); },
     onError: e => toast.error(e.response?.data?.message || 'Failed'),
   });
 
@@ -258,31 +272,29 @@ export default function MenuManager() {
       is_combo:             item.is_combo || false,
       combo_items:          Array.isArray(item.combo_items) ? item.combo_items : (item.combo_items ? (() => { try { return JSON.parse(item.combo_items); } catch { return []; } })() : []),
       combo_savings:        item.combo_savings || '',
+      variants:             (variantMap[item.id] || []).map(v => ({ id: v.id, label: v.label, price: v.price })),
     });
     setShowItemForm(true);
     setTimeout(() => document.getElementById('item-form')?.scrollIntoView({ behavior: 'smooth' }), 50);
   }
 
   function submitItem() {
-   const payload = {
-  ...itemForm,
-  category_id:           Number(itemForm.category_id),
-  price:                 Number(itemForm.price),
-  discounted_price:      itemForm.discounted_price && Number(itemForm.discounted_price) > 0
-                           ? Number(itemForm.discounted_price)
-                           : null,
-  preparation_time_mins: Number(itemForm.preparation_time_mins) || 15,
-  image_url:             itemForm.image_url || null,
-  is_veg:                Boolean(itemForm.is_veg),
-  is_combo:              Boolean(itemForm.is_combo),
-  combo_items:           itemForm.is_combo && itemForm.combo_items?.length
-                           ? itemForm.combo_items
-                           : null,
-  combo_savings:         itemForm.combo_savings ? Number(itemForm.combo_savings) : null,
-  tags:                  itemForm.is_combo ? ['combo'] : null,
-  name_te:               itemForm.name_te || null,
-  description_en:        itemForm.description_en || null,
-};
+    const rows = (itemForm.variants || []).filter(v => String(v.label).trim() || String(v.price).trim());
+    if (rows.some(v => !String(v.label).trim() || !(Number(v.price) > 0))) {
+      toast.error('Each size needs a name and a price');
+      return;
+    }
+    const payload = {
+      ...itemForm,
+      variants: rows.map(v => ({ ...(v.id ? { id: v.id } : {}), label: String(v.label).trim(), price: Number(v.price) })),
+      price:            Number(itemForm.price),
+      discounted_price: itemForm.discounted_price && Number(itemForm.discounted_price) > 0 ? Number(itemForm.discounted_price) : null,
+      image_url:        itemForm.image_url || null,
+      is_combo:         itemForm.is_combo ? 1 : 0,
+      combo_items:      itemForm.is_combo && itemForm.combo_items?.length ? itemForm.combo_items : null,
+      combo_savings:    itemForm.combo_savings ? Number(itemForm.combo_savings) : null,
+      tags:             itemForm.is_combo ? ['combo'] : null,
+    };
     if (editingItem) {
       updateItem.mutate({ id: editingItem, data: payload });
     } else {
@@ -355,19 +367,10 @@ export default function MenuManager() {
 
               {/* Category */}
               <div className="col-span-2">
-                <select
-  value={itemForm.category_id}
-  onChange={e => setItemForm({...itemForm, category_id: e.target.value})}
-  className={inp}
-  style={{ colorScheme: 'dark' }}
->
-  <option value="" style={{ background: '#1a1a1a', color: '#fff' }}>Select Category *</option>
-  {categories.map(c => (
-    <option key={c.id} value={c.id} style={{ background: '#1a1a1a', color: '#fff' }}>
-      {c.name_en}
-    </option>
-  ))}
-</select>
+                <select value={itemForm.category_id} onChange={e => setItemForm({...itemForm,category_id:e.target.value})} className={inp}>
+                  <option value="">Select Category *</option>
+                  {categories.map(c => <option key={c.id} value={c.id}>{c.name_en}</option>)}
+                </select>
               </div>
 
               {/* Names */}
@@ -390,6 +393,45 @@ export default function MenuManager() {
                   className={`${inp} pl-7`} />
               </div>
 
+              {/* Sizes: Half / Full … */}
+              <div className="col-span-2 bg-white/5 border border-white/10 rounded-xl p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <div>
+                    <p className="text-white/80 text-xs font-bold">Sizes (optional)</p>
+                    <p className="text-white/30 text-xs">e.g. Half ₹120 · Full ₹220. Customers pick a size; the price above is used if you add none.</p>
+                  </div>
+                  <button type="button" disabled={(itemForm.variants || []).length >= 6}
+                    onClick={() => setItemForm({ ...itemForm, variants: [...(itemForm.variants || []), { label: '', price: '' }] })}
+                    className="px-3 py-1.5 bg-[#e94560]/15 text-[#e94560] text-xs font-bold rounded-lg disabled:opacity-40">+ Add size</button>
+                </div>
+                {(itemForm.variants || []).length === 0 && (
+                  <div className="flex gap-2 flex-wrap">
+                    {[['Half', 'Full'], ['Small', 'Medium', 'Large']].map(set => (
+                      <button type="button" key={set.join()}
+                        onClick={() => setItemForm({ ...itemForm, variants: set.map(l => ({ label: l, price: '' })) })}
+                        className="px-3 py-1.5 bg-white/5 border border-white/10 text-white/50 text-xs rounded-lg hover:bg-white/10">
+                        Quick add: {set.join(' / ')}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {(itemForm.variants || []).map((v, idx) => (
+                  <div key={idx} className="flex gap-2 mt-2 items-center">
+                    <input placeholder="Size name" value={v.label} maxLength={40}
+                      onChange={e => setItemForm({ ...itemForm, variants: itemForm.variants.map((x, i) => i === idx ? { ...x, label: e.target.value } : x) })}
+                      className={inp} />
+                    <div className="relative w-32 flex-shrink-0">
+                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-white/30 text-sm">₹</span>
+                      <input type="number" placeholder="Price" value={v.price}
+                        onChange={e => setItemForm({ ...itemForm, variants: itemForm.variants.map((x, i) => i === idx ? { ...x, price: e.target.value } : x) })}
+                        className={`${inp} pl-7`} />
+                    </div>
+                    <button type="button" onClick={() => setItemForm({ ...itemForm, variants: itemForm.variants.filter((_, i) => i !== idx) })}
+                      className="text-white/30 hover:text-red-400 w-8 h-8 flex-shrink-0">✕</button>
+                  </div>
+                ))}
+              </div>
+
               {/* Description */}
               <div className="col-span-2">
                 <textarea placeholder="Description — tell customers what makes this dish special..." value={itemForm.description_en}
@@ -405,7 +447,6 @@ export default function MenuManager() {
                   onChange={url => setItemForm({...itemForm, image_url: url})}
                 />
               </div>
-              
 
               {/* Combo toggle */}
               <div className="col-span-2">
@@ -533,6 +574,11 @@ export default function MenuManager() {
                           </>
                         ) : (
                           <span className="text-[#e94560] text-xs font-bold">₹{item.price}</span>
+                        )}
+                        {(variantMap[item.id] || []).length > 0 && (
+                          <span className="text-white/40 text-xs bg-white/5 border border-white/10 px-1.5 py-0.5 rounded-md">
+                            {variantMap[item.id].map(v => `${v.label} ₹${v.price}`).join(' · ')}
+                          </span>
                         )}
                         {item.is_combo && (
                           <span className="text-purple-400/80 text-xs bg-purple-500/10 border border-purple-500/20 px-1.5 py-0.5 rounded-md" title={Array.isArray(item.combo_items) ? item.combo_items.map(r=>`${r.qty}× ${r.name}`).join(', ') : ''}>
