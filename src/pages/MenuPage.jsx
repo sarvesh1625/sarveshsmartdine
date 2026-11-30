@@ -31,6 +31,25 @@ export default function MenuPage() {
   const [highlightedItemId] = useState(null);
 
   const categoryRefs = useRef({});
+  const stickyRef    = useRef(null);   // search + category bar (sticks to the top)
+
+  // Highlight the category you are reading as you scroll
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const limit = (stickyRef.current?.offsetHeight || 0) + 24;
+        let current = null;
+        for (const [id, el] of Object.entries(categoryRefs.current)) {
+          if (el && el.getBoundingClientRect().top <= limit) current = id;
+        }
+        if (current !== null) setActiveCategory(prev => (String(prev) === String(current) ? prev : Number(current)));
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
+  }, []);
   const { addItem, getItemCount, getTotal, setTableContext, updateQuantity } = useCartStore();
   const cartItems = useCartStore(s => s.items);
   const qtyOf = (id) => cartItems.find(i => i.id === id)?.quantity || 0;
@@ -124,6 +143,16 @@ export default function MenuPage() {
               name_en: `${item.name_en} (${v.label})`, price: v.price, discounted_price: null, variants: undefined });
     toast.success(`${item.name_en} (${v.label}) added!`, { duration: 1500 });
   };
+  // Scroll so the category heading sits just BELOW the sticky bar (otherwise the first dishes hide under it)
+  const scrollToCategory = (id) => {
+    const el = categoryRefs.current[id];
+    if (!el) return;
+    setActiveCategory(id);
+    const bar = stickyRef.current?.offsetHeight || 0;
+    const y = el.getBoundingClientRect().top + window.scrollY - bar - 12;
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  };
+
   const renderAdd = (item, isAvailable) => {
     if (!isAvailable) return <span className="text-white/40 text-[11px] font-bold bg-white/5 px-3 h-8 rounded-full flex items-center">Sold out</span>;
     const q = item.variants?.length ? 0 : qtyOf(item.id);
@@ -240,7 +269,7 @@ export default function MenuPage() {
       )}
 
       {/* Search + Veg filter + Category pills */}
-      <div className="sticky top-0 z-30 bg-[#0F0F0F]/95 backdrop-blur-xl px-4 py-3 border-b border-white/5">
+      <div ref={stickyRef} className="sticky top-0 z-30 bg-[#0F0F0F]/95 backdrop-blur-xl px-4 py-3 border-b border-white/5">
         <div className="flex gap-2 items-center">
           <div className="flex-1 relative">
             <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -271,8 +300,7 @@ export default function MenuPage() {
               return (
                 <button key={cat.id}
                   onClick={() => {
-                    setActiveCategory(cat.id);
-                    categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    scrollToCategory(cat.id);
                   }}
                   className="flex-shrink-0 w-[76px] flex flex-col items-center">
                   <span className={`block w-[68px] h-[68px] rounded-full overflow-hidden transition-all ${
@@ -298,8 +326,7 @@ export default function MenuPage() {
               return (
                 <button key={cat.id}
                   onClick={() => {
-                    setActiveCategory(cat.id);
-                    categoryRefs.current[cat.id]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    scrollToCategory(cat.id);
                   }}
                   className={`flex-shrink-0 h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
                     on ? 'bg-[#e94560] text-white shadow-lg shadow-[#e94560]/25' : 'bg-white/5 border border-white/10 text-white/65'
