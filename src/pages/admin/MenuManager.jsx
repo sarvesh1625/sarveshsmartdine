@@ -615,7 +615,7 @@ export default function MenuManager() {
                             {variantMap[item.id].map(v => `${v.label} ₹${v.price}`).join(' · ')}
                           </span>
                         )}
-                        {item.is_combo && (
+                        {!!item.is_combo && (
                           <span className="text-purple-400/80 text-xs bg-purple-500/10 border border-purple-500/20 px-1.5 py-0.5 rounded-md" title={Array.isArray(item.combo_items) ? item.combo_items.map(r=>`${r.qty}× ${r.name}`).join(', ') : ''}>
                             🎁 Combo{Array.isArray(item.combo_items) && item.combo_items.length > 0 ? ` (${item.combo_items.length} items)` : ''}
                           </span>
