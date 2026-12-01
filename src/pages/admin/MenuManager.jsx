@@ -311,11 +311,18 @@ export default function MenuManager() {
       toast.error('Each size needs a name and a price');
       return;
     }
+    // With sizes, the dish's main price is always its cheapest size ("from ₹X"), so customers never see a mismatched price.
+    const cheapest = rows.length ? Math.min(...rows.map(v => Number(v.price))) : null;
+    if (!editingItem && items.some(i => i.category_id === itemForm.category_id &&
+        String(i.name_en).trim().toLowerCase() === String(itemForm.name_en).trim().toLowerCase())) {
+      toast.error(`"${itemForm.name_en}" already exists in this category — use its Edit button instead of adding it again`);
+      return;
+    }
     const payload = {
       ...itemForm,
       is_veg:           !!itemForm.is_veg,
       variants: rows.map(v => ({ ...(v.id ? { id: v.id } : {}), label: String(v.label).trim(), price: Number(v.price) })),
-      price:            Number(itemForm.price),
+      price:            cheapest ?? Number(itemForm.price),
       discounted_price: itemForm.discounted_price && Number(itemForm.discounted_price) > 0 ? Number(itemForm.discounted_price) : null,
       image_url:        itemForm.image_url || null,
       is_combo:         !!itemForm.is_combo,
