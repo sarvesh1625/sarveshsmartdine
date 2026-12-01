@@ -257,7 +257,13 @@ export default function MenuManager() {
 
   const updateItem = useMutation({
     mutationFn: async ({ id, data: { variants, ...d } }) => {
-      const r = await api.patch(`/menu-items/${id}`, d);
+      // Backends differ on the update verb: try PUT first, fall back to PATCH if the route says 404.
+      let r;
+      try { r = await api.put(`/menu-items/${id}`, d); }
+      catch (e) {
+        if (e.response?.status === 404) r = await api.patch(`/menu-items/${id}`, d);
+        else throw e;
+      }
       await api.put(`/menu-variants/${id}`, { variants: variants || [] });
       return r;
     },
