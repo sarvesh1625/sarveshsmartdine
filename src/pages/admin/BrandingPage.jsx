@@ -23,12 +23,11 @@ export default function BrandingPage() {
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
 
-  const { data: profile } = useQuery({ queryKey: ['rest-profile'], queryFn: () => api.get('/restaurant/profile').then(r => r.data.data) });
   const { data: sf } = useQuery({ queryKey: ['storefront-settings'], queryFn: () => api.get('/storefront/settings').then(r => r.data.data) });
 
   const saveLogo = useMutation({
     mutationFn: (url) => api.put('/storefront/logo', { logo_url: url }),
-    onSuccess: () => { toast.success('Logo updated'); qc.invalidateQueries(['rest-profile']); qc.invalidateQueries(['storefront-settings']); },
+    onSuccess: () => { toast.success('Logo updated'); qc.invalidateQueries(['storefront-settings']); },
     onError: (e) => toast.error(e.response?.data?.message || 'Could not save the logo'),
   });
   const saveRecs = useMutation({
@@ -47,8 +46,8 @@ export default function BrandingPage() {
     finally { setBusy(false); }
   }
 
-  const logo = profile?.logo_url || sf?.logo_url;
-  const slug = profile?.slug;
+  const logo = sf?.logo_url;
+  const slug = sf?.slug;
 
   return (
     <div className="p-6 max-w-2xl mx-auto space-y-5">
@@ -61,7 +60,7 @@ export default function BrandingPage() {
           <div className="w-24 h-24 rounded-3xl p-[3px] bg-gradient-to-br from-[#e94560] to-[#ff9a8b]">
             {logo
               ? <img src={logo} alt="logo" className="w-full h-full rounded-[21px] object-cover bg-[#111]" />
-              : <div className="w-full h-full rounded-[21px] bg-[#111] flex items-center justify-center text-4xl font-black text-[#e94560]">{profile?.name?.[0]?.toUpperCase() || '?'}</div>}
+              : <div className="w-full h-full rounded-[21px] bg-[#111] flex items-center justify-center text-4xl font-black text-[#e94560]">{sf?.name?.[0]?.toUpperCase() || '?'}</div>}
           </div>
           <div className="space-y-2">
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
