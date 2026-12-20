@@ -27,9 +27,9 @@ export default function BrandingPage() {
   const { data: sf } = useQuery({ queryKey: ['storefront-settings'], queryFn: () => api.get('/storefront/settings').then(r => r.data.data) });
 
   const saveLogo = useMutation({
-    mutationFn: (url) => api.put('/restaurant/profile', { logo_url: url }),
+    mutationFn: (url) => api.put('/storefront/logo', { logo_url: url }),
     onSuccess: () => { toast.success('Logo updated'); qc.invalidateQueries(['rest-profile']); qc.invalidateQueries(['storefront-settings']); },
-    onError: () => toast.error('Could not save the logo'),
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not save the logo'),
   });
   const saveRecs = useMutation({
     mutationFn: (v) => api.put('/storefront/settings', { show_recommendations: v }),
