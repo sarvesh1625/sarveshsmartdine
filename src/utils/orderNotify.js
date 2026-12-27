@@ -53,3 +53,4 @@ export function alertCustomer(title, body, { loud = false } = {}) {
     try { new Notification(title, { body, icon: '/favicon.ico', tag: 'menuvia-order', renotify: true }); } catch {}
   }
 }
+

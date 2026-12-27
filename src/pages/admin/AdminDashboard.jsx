@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import useAuthStore from '../../store/authStore';
 import api from '../../services/api';
 import { getSocketUrl } from '../../utils/socketUrl';
+import { playNewOrderSound } from '../../utils/orderNotify';
 import OrdersPage       from './OrdersPage';
 import MenuManager      from './MenuManager';
 import TablesPage       from './TablesPage';
@@ -177,7 +178,11 @@ export default function AdminDashboard() {
     if (!accessToken) return;
 
     const socket = io(getSocketUrl(), {
-      auth: { token: accessToken },
+      auth: {
+        token: accessToken,
+        // super admin managing a restaurant: join that restaurant's alerts
+        actingRestaurant: (() => { try { return JSON.parse(sessionStorage.getItem('menuvia_acting') || 'null')?.id || undefined; } catch { return undefined; } })(),
+      },
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionDelay: 1000,
@@ -204,7 +209,7 @@ export default function AdminDashboard() {
     socket.on('new_order', () => {
       qc.invalidateQueries(['recent-orders']);
       qc.invalidateQueries(['analytics-summary']);
-      beep();
+      playNewOrderSound();
       toast('🔔 New order received!', {
         duration: 5000,
         style: { background: '#1A1A1A', color: '#fff', border: '1px solid rgba(233,69,96,0.3)', fontWeight: 700 },
