@@ -6,6 +6,7 @@ import api from '../../services/api';
 import useAuthStore from '../../store/authStore';
 import { getSocketUrl } from '../../utils/socketUrl';
 import toast from 'react-hot-toast';
+import { playNewOrderSound } from '../../utils/orderNotify';
 import { BillModal } from '../../components/admin/BillView';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -59,6 +60,7 @@ export default function OrdersPage() {
     s.on('disconnect', () => setConnected(false));
     s.on('new_order',  () => {
       qc.invalidateQueries(['admin-orders']);
+      playNewOrderSound();
       toast('🔔 New order received!', {
         style: { background: '#1A1A1A', color: '#fff', border: '1px solid rgba(255,255,255,0.1)' },
         duration: 4000,
