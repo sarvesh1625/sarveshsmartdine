@@ -44,7 +44,8 @@ const NEXT = {
 const FILTERS = ['', 'placed', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled'];
 
 export default function OrdersPage() {
-  const { accessToken } = useAuthStore();
+  const { accessToken, user } = useAuthStore();
+  const isSuperAdmin = user?.role === 'super_admin';
   const qc = useQueryClient();
   const [filter,       setFilter]       = useState('');
   const [selected,     setSelected]     = useState(null);
@@ -123,6 +124,17 @@ export default function OrdersPage() {
 
   /* ── Optimistic status update — UI changes instantly, server call
      happens in the background. Rolls back automatically if it fails. ── */
+  const deleteOrder = useMutation({
+    mutationFn: (id) => api.delete(`/orders/${id}`),
+    onSuccess: () => { toast.success('Order deleted'); setSelected(null); qc.invalidateQueries({ queryKey: ['admin-orders'] }); },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not delete the order'),
+  });
+  function confirmDelete(o) {
+    if (window.confirm(`Delete order #${o.order_no || o.id.slice(0, 8).toUpperCase()} permanently? This also removes its bill and cannot be undone.`)) {
+      deleteOrder.mutate(o.id);
+    }
+  }
+
   const updateStatus = useMutation({
     mutationFn: ({ id, status }) => api.patch(`/orders/${id}/status`, { status }),
 
@@ -453,6 +465,17 @@ export default function OrdersPage() {
                     className="w-full bg-red-500/10 border border-red-500/20 text-red-400 font-semibold py-3 rounded-2xl hover:bg-red-500/20 transition-colors text-sm"
                   >
                     Cancel this order
+                  </button>
+                )}
+
+                {/* Super admin only */}
+                {isSuperAdmin && (
+                  <button
+                    onClick={() => confirmDelete(selected)}
+                    disabled={deleteOrder.isPending}
+                    className="w-full mt-3 bg-transparent border border-red-500/40 text-red-400 font-semibold py-3 rounded-2xl hover:bg-red-500/10 transition-colors text-sm disabled:opacity-50"
+                  >
+                    {deleteOrder.isPending ? 'Deleting…' : '🗑 Delete order permanently'}
                   </button>
                 )}
               </div>
