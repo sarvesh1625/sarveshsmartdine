@@ -43,6 +43,8 @@ const NEXT = {
 };
 const FILTERS = ['', 'placed', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled'];
 
+const actingId = () => { try { return JSON.parse(sessionStorage.getItem('menuvia_acting') || 'null')?.id || undefined; } catch { return undefined; } };
+
 export default function OrdersPage() {
   const { accessToken, user } = useAuthStore();
   const isSuperAdmin = user?.role === 'super_admin';
@@ -56,7 +58,7 @@ export default function OrdersPage() {
   /* ── Live updates via Socket.io — connects directly to backend,
      not through the frontend host, so it doesn't hang/reconnect ── */
   useEffect(() => {
-    const s = io(getSocketUrl(), { auth: { token: accessToken } });
+    const s = io(getSocketUrl(), { auth: { token: accessToken, actingRestaurant: actingId() } });
     s.on('connect',    () => setConnected(true));
     s.on('disconnect', () => setConnected(false));
     s.on('new_order',  () => {
